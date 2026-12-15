@@ -51,6 +51,7 @@ fun BuiltInDetailsInfo(
     settings: Map<String, String>,
     todayMinimumMinutes: Int?,
     todayMinutes: Int? = null,
+    packageLabels: Map<String, String> = emptyMap(),
 ) {
     when (habit.kind) {
         HabitKind.WAKE_UP -> WakeUpDetailsInfo(
@@ -62,6 +63,7 @@ fun BuiltInDetailsInfo(
             habit = habit,
             settings = settings,
             todayMinutes = todayMinutes,
+            packageLabels = packageLabels,
         )
         HabitKind.REGULAR -> Unit
     }

@@ -34,6 +34,8 @@ data class HabitDetailsUiState(
     val stats: HabitStats? = null,
     val isBuiltIn: Boolean = false,
     val todayMinimumMinutes: Int? = null,
+    /** packageName → launcher label; screen-time only. */
+    val packageLabels: Map<String, String> = emptyMap(),
     val isLoading: Boolean = true,
 )
 
@@ -83,6 +85,11 @@ class HabitDetailsViewModel(
         now,
     ) { habit, entries, settings, period, now ->
         val progress = habit?.let { habitProgress(it, entries, settings, now) }
+        val packageLabels = if (habit?.kind == HabitKind.SCREEN_TIME) {
+            usageStatsReader.labelsFor(ScreenTimeSettings.from(settings).packages)
+        } else {
+            emptyMap()
+        }
         HabitDetailsUiState(
             habit = habit,
             settings = settings,
@@ -100,6 +107,7 @@ class HabitDetailsViewModel(
             },
             isBuiltIn = habit != null && BuiltInHabits.find(habit.kind) != null,
             todayMinimumMinutes = progress?.todayMinimumMinutes,
+            packageLabels = packageLabels,
             isLoading = false,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HabitDetailsUiState())

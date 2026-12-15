@@ -29,6 +29,21 @@ import com.example.habittracker.domain.builtin.DayOutcome
 import com.example.habittracker.domain.builtin.ScreenTimeSettings
 import com.example.habittracker.ui.screens.habits.BuiltInRowState
 
+private fun formatSelectedApps(
+    packages: Set<String>,
+    labels: Map<String, String>,
+    maxShown: Int = 3,
+): String {
+    if (packages.isEmpty()) return "Brak wybranych aplikacji"
+    val sorted = packages.sorted()
+    val shown = sorted.take(maxShown).map { pkg -> labels[pkg] ?: pkg }
+    val extra = sorted.size - shown.size
+    return if (extra > 0) {
+        shown.joinToString(", ") + " +$extra"
+    } else {
+        shown.joinToString(", ")
+    }
+}
 @Composable
 fun ScreenTimeRow(
     row: BuiltInRowState,
@@ -39,6 +54,9 @@ fun ScreenTimeRow(
 ) {
     val settings = remember(row.settings) { ScreenTimeSettings.from(row.settings) }
     val used = row.todayValue ?: 0
+    val appsLabel = remember(settings.packages, row.packageLabels) {
+        formatSelectedApps(settings.packages, row.packageLabels)
+    }
     val habitColor = Color(row.habit.color)
     val colors = MaterialTheme.colorScheme
 
@@ -75,9 +93,16 @@ fun ScreenTimeRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "Dziś: $used / ${settings.limitMinutes} min · ${settings.packages.size} apki",
+                    text = "Dziś: $used / ${settings.limitMinutes} min",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
+                )
+                Text(
+                    text = appsLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = status,
@@ -98,14 +123,23 @@ fun ScreenTimeDetailsInfo(
     habit: Habit,
     settings: Map<String, String>,
     todayMinutes: Int?,
+    packageLabels: Map<String, String> = emptyMap(),
     modifier: Modifier = Modifier,
 ) {
     val screenTime = remember(settings) { ScreenTimeSettings.from(settings) }
-    Text(
-        text = "Dziś: ${todayMinutes ?: 0} / ${screenTime.limitMinutes} min · " +
-            "${screenTime.packages.size} wybranych aplikacji",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier,
-    )
+    val appsLabel = remember(screenTime.packages, packageLabels) {
+        formatSelectedApps(screenTime.packages, packageLabels, maxShown = 8)
+    }
+    Column(modifier = modifier) {
+        Text(
+            text = "Dziś: ${todayMinutes ?: 0} / ${screenTime.limitMinutes} min",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = appsLabel,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

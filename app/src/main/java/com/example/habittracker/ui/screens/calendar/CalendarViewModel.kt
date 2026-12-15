@@ -10,6 +10,7 @@ import com.example.habittracker.domain.isNegative
 import com.example.habittracker.domain.progressByHabit
 import com.example.habittracker.domain.startOfWeek
 import com.example.habittracker.domain.builtin.BuiltInHabits
+import com.example.habittracker.domain.builtin.DayOutcome
 import com.example.habittracker.ui.screens.details.components.CALENDAR_MONTHS_BACK
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,6 +30,7 @@ data class DayHabitItem(
     val value: Int?,
     val settings: Map<String, String>,
     val priorSuccessCount: Int = 0,
+    val outcome: DayOutcome? = null,
 )
 
 data class CalendarUiState(
@@ -60,7 +62,7 @@ class CalendarViewModel(private val repository: HabitRepository) : ViewModel() {
             .takeWhile { !it.isAfter(today) }
             .mapNotNull { date -> dayCompletion(habits, doneByHabit, date)?.let { date to it } }
             .toMap()
-        CalendarHistory(habits, doneByHabit, valuesByHabit, settings, completion)
+        CalendarHistory(habits, doneByHabit, valuesByHabit, settings, completion, now)
     }
 
     val uiState: StateFlow<CalendarUiState> = combine(history, selectedDate) { hist, date ->
@@ -74,14 +76,18 @@ class CalendarViewModel(private val repository: HabitRepository) : ViewModel() {
                 }
                 .sortedBy { it.isNegative }
                 .map { habit ->
+                    val settings = hist.settings[habit.id].orEmpty()
+                    val value = hist.valuesByHabit[habit.id]?.get(date)
+                    val builtIn = BuiltInHabits.find(habit.kind)
                     DayHabitItem(
                         habit = habit,
                         marked = date in hist.doneByHabit[habit.id].orEmpty(),
                         scheduled = habit.isActiveOn(date),
-                        isBuiltIn = BuiltInHabits.find(habit.kind) != null,
-                        value = hist.valuesByHabit[habit.id]?.get(date),
-                        settings = hist.settings[habit.id].orEmpty(),
+                        isBuiltIn = builtIn != null,
+                        value = value,
+                        settings = settings,
                         priorSuccessCount = hist.doneByHabit[habit.id].orEmpty().count { it.isBefore(date) },
+                        outcome = builtIn?.outcome(habit, settings, date, value, hist.now),
                     )
                 },
             isLoading = false,
@@ -109,5 +115,6 @@ class CalendarViewModel(private val repository: HabitRepository) : ViewModel() {
         val valuesByHabit: Map<Long, Map<LocalDate, Int>>,
         val settings: Map<Long, Map<String, String>>,
         val completion: Map<LocalDate, Float>,
+        val now: LocalDateTime,
     )
 }

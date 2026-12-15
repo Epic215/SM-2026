@@ -1,6 +1,7 @@
 package com.example.habittracker.data
 
 import com.example.habittracker.data.local.HabitDao
+import com.example.habittracker.data.model.FocusSession
 import com.example.habittracker.data.model.Habit
 import com.example.habittracker.data.model.HabitEntry
 import com.example.habittracker.data.model.HabitSetting
@@ -14,6 +15,8 @@ class HabitRepository(private val dao: HabitDao) {
 
     fun observeArchivedHabits(): Flow<List<Habit>> = dao.observeArchivedHabits()
 
+    fun observeAllHabits(): Flow<List<Habit>> = dao.observeAllHabits()
+
     fun observeHabit(id: Long): Flow<Habit?> = dao.observeHabit(id)
 
     suspend fun addHabit(habit: Habit): Long = dao.insertHabit(habit)
@@ -23,7 +26,9 @@ class HabitRepository(private val dao: HabitDao) {
     suspend fun deleteHabit(habit: Habit) = dao.deleteHabit(habit)
 
     suspend fun setArchived(habit: Habit, archived: Boolean) =
-        dao.updateHabit(habit.copy(archived = archived))
+        dao.updateHabit(
+            habit.copy(archived = archived, archivedOn = if (archived) LocalDate.now() else null)
+        )
 
     fun observeEntries(from: LocalDate, to: LocalDate): Flow<List<HabitEntry>> =
         dao.observeEntries(from, to)
@@ -75,4 +80,21 @@ class HabitRepository(private val dao: HabitDao) {
             dao.upsertEntry(HabitEntry(habitId, date, value))
         }
     }
+
+    fun observeFocusSessions(habitId: Long): Flow<List<FocusSession>> =
+        dao.observeFocusSessions(habitId)
+
+    fun observeFocusSessionsBetween(from: LocalDate, to: LocalDate): Flow<List<FocusSession>> =
+        dao.observeFocusSessionsBetween(from, to)
+
+    suspend fun getRunningFocusSession(habitId: Long): FocusSession? = dao.getRunningFocusSession(habitId)
+
+    /** Returns the id of the new, running session. */
+    suspend fun startFocusSession(habitId: Long, date: LocalDate, sessionIndex: Int, startedAt: Long): Long =
+        dao.insertFocusSession(
+            FocusSession(habitId = habitId, date = date, sessionIndex = sessionIndex, startedAt = startedAt)
+        )
+
+    suspend fun finishFocusSession(session: FocusSession, endedAt: Long, completed: Boolean) =
+        dao.updateFocusSession(session.copy(endedAt = endedAt, completed = completed))
 }

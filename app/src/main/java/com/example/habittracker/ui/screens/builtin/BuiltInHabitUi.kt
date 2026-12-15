@@ -32,7 +32,7 @@ fun BuiltInHabitRow(
             onOpenUsageAccess = onOpenUsageAccess,
             onClick = onClick,
         )
-        HabitKind.REGULAR -> Unit
+        HabitKind.REGULAR, HabitKind.FOCUS -> Unit
     }
 }
 
@@ -41,7 +41,7 @@ fun BuiltInSetupScreen(kind: HabitKind, onDone: () -> Unit) {
     when (kind) {
         HabitKind.WAKE_UP -> WakeUpSetupScreen(onDone = onDone)
         HabitKind.SCREEN_TIME -> ScreenTimeSetupScreen(onDone = onDone)
-        HabitKind.REGULAR -> Unit
+        HabitKind.REGULAR, HabitKind.FOCUS -> Unit
     }
 }
 
@@ -65,7 +65,7 @@ fun BuiltInDetailsInfo(
             todayMinutes = todayMinutes,
             packageLabels = packageLabels,
         )
-        HabitKind.REGULAR -> Unit
+        HabitKind.REGULAR, HabitKind.FOCUS -> Unit
     }
 }
 
@@ -91,6 +91,6 @@ fun BuiltInDayDialog(
             onRemove = onRemove,
             onDismiss = onDismiss,
         )
-        HabitKind.SCREEN_TIME, HabitKind.REGULAR -> Unit
+        HabitKind.SCREEN_TIME, HabitKind.REGULAR, HabitKind.FOCUS -> Unit
     }
 }

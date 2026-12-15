@@ -6,10 +6,10 @@ import java.time.LocalDate
 
 class Converters {
     @TypeConverter
-    fun localDateToEpochDay(date: LocalDate): Long = date.toEpochDay()
+    fun localDateToEpochDay(date: LocalDate?): Long? = date?.toEpochDay()
 
     @TypeConverter
-    fun epochDayToLocalDate(epochDay: Long): LocalDate = LocalDate.ofEpochDay(epochDay)
+    fun epochDayToLocalDate(epochDay: Long?): LocalDate? = epochDay?.let(LocalDate::ofEpochDay)
 
     @TypeConverter
     fun daysOfWeekToMask(days: Set<DayOfWeek>): Int =

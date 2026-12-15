@@ -122,6 +122,7 @@ fun HabitDetailsScreen(
                     settings = uiState.settings,
                     todayMinimumMinutes = uiState.todayMinimumMinutes,
                     todayMinutes = uiState.entriesByDate[viewModel.today],
+                    packageLabels = uiState.packageLabels,
                 )
             } else if (habit.description.isNotBlank()) {
                 Text(

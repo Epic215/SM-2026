@@ -50,6 +50,8 @@ data class BuiltInRowState(
     val todayValue: Int?,
     val outcome: DayOutcome,
     val minimumMinutes: Int?,
+    /** packageName → launcher label; used by screen-time row. */
+    val packageLabels: Map<String, String> = emptyMap(),
 )
 
 data class HabitsUiState(
@@ -117,12 +119,18 @@ class HabitsViewModel(
             if (BuiltInHabits.find(habit.kind) == null) return@mapNotNull null
             val habitSettings = settings[habit.id].orEmpty()
             val progress = habitProgress(habit, entriesByHabit[habit.id].orEmpty(), habitSettings, now)
+            val packageLabels = if (habit.kind == HabitKind.SCREEN_TIME) {
+                usageStatsReader.labelsFor(ScreenTimeSettings.from(habitSettings).packages)
+            } else {
+                emptyMap()
+            }
             BuiltInRowState(
                 habit = habit,
                 settings = habitSettings,
                 todayValue = valueToday[habit.id],
                 outcome = progress.todayOutcome ?: DayOutcome.PENDING,
                 minimumMinutes = progress.todayMinimumMinutes,
+                packageLabels = packageLabels,
             )
         }
         val builtInIds = builtInRows.mapTo(mutableSetOf()) { it.habit.id }

@@ -93,15 +93,23 @@ class UsageStatsReader(private val context: Context) {
             .mapNotNull { info ->
                 val packageName = info.activityInfo?.packageName ?: return@mapNotNull null
                 if (packageName == context.packageName) return@mapNotNull null
-                val label = try {
-                    val appInfo: ApplicationInfo = pm.getApplicationInfo(packageName, 0)
-                    pm.getApplicationLabel(appInfo).toString()
-                } catch (_: PackageManager.NameNotFoundException) {
-                    packageName
-                }
-                InstalledApp(packageName, label)
+                InstalledApp(packageName, labelFor(packageName))
             }
             .distinctBy { it.packageName }
             .sortedBy { it.label.lowercase() }
     }
+
+    /** Launcher-style label for [packageName], or the package name if the app is gone. */
+    fun labelFor(packageName: String): String {
+        val pm = context.packageManager
+        return try {
+            val appInfo: ApplicationInfo = pm.getApplicationInfo(packageName, 0)
+            pm.getApplicationLabel(appInfo).toString()
+        } catch (_: PackageManager.NameNotFoundException) {
+            packageName
+        }
+    }
+
+    fun labelsFor(packages: Set<String>): Map<String, String> =
+        packages.associateWith(::labelFor)
 }

@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.habittracker.data.model.HabitKind
+import com.example.habittracker.domain.builtin.DayOutcome
+import com.example.habittracker.domain.builtin.ScreenTimeSettings
 import com.example.habittracker.domain.isNegative
 import com.example.habittracker.ui.screens.builtin.wakeup.formatMinutes
 import com.example.habittracker.ui.screens.calendar.DayHabitItem
@@ -68,6 +70,15 @@ private fun DayHabitRow(item: DayHabitItem, onClick: () -> Unit) {
     val habitColor = Color(item.habit.color)
     val isNegative = item.habit.isNegative
     val colors = MaterialTheme.colorScheme
+    val outcome = item.outcome
+    val isPending = outcome == DayOutcome.PENDING
+    val isFailure = outcome == DayOutcome.FAILURE ||
+        (item.isBuiltIn && !item.marked && !isPending && outcome != DayOutcome.NEUTRAL)
+    val screenLimit = if (item.habit.kind == HabitKind.SCREEN_TIME) {
+        ScreenTimeSettings.from(item.settings).limitMinutes
+    } else {
+        null
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -96,10 +107,17 @@ private fun DayHabitRow(item: DayHabitItem, onClick: () -> Unit) {
                 val subtitle = when {
                     item.habit.kind == HabitKind.WAKE_UP && item.marked && item.value != null ->
                         "Wstałeś o ${formatMinutes(item.value)}"
-                    item.habit.kind == HabitKind.WAKE_UP && item.value != null ->
+                    item.habit.kind == HabitKind.WAKE_UP && outcome == DayOutcome.NEUTRAL && item.value != null ->
                         "Spóźnienie: ${formatMinutes(item.value)}"
-                    item.habit.kind == HabitKind.SCREEN_TIME && item.value != null ->
-                        "Dziś: ${item.value} min"
+                    item.habit.kind == HabitKind.WAKE_UP && isPending ->
+                        "Oczekuje na wpis"
+                    item.habit.kind == HabitKind.SCREEN_TIME && isPending && item.value != null && screenLimit != null ->
+                        "W trakcie: ${item.value} / $screenLimit min"
+                    item.habit.kind == HabitKind.SCREEN_TIME && outcome == DayOutcome.SUCCESS && item.value != null ->
+                        "Limit dotrzymany: ${item.value} min"
+                    item.habit.kind == HabitKind.SCREEN_TIME && outcome == DayOutcome.FAILURE && item.value != null ->
+                        "Przekroczono: ${item.value} min"
+                    item.isBuiltIn && isPending -> "W trakcie dnia"
                     item.isBuiltIn -> "Brak wpisu"
                     isNegative && item.marked -> "Potknięcie"
                     isNegative -> "Do unikania"
@@ -112,7 +130,7 @@ private fun DayHabitRow(item: DayHabitItem, onClick: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         color = when {
                             isNegative && item.marked -> colors.tertiary
-                            item.isBuiltIn && !item.marked -> colors.tertiary
+                            isFailure -> colors.tertiary
                             else -> colors.onSurfaceVariant
                         },
                     )
@@ -120,16 +138,19 @@ private fun DayHabitRow(item: DayHabitItem, onClick: () -> Unit) {
             }
             val markColor = when {
                 isNegative -> colors.tertiary
-                item.isBuiltIn && !item.marked && item.value != null -> colors.tertiary
+                isFailure -> colors.tertiary
                 else -> habitColor
             }
+            val showFilled = item.marked ||
+                outcome == DayOutcome.NEUTRAL ||
+                (item.isBuiltIn && isFailure)
             Box(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
                     .then(
-                        if (item.marked || (item.isBuiltIn && item.value != null)) {
-                            Modifier.background(if (item.marked) markColor else colors.tertiary)
+                        if (showFilled) {
+                            Modifier.background(markColor)
                         } else {
                             Modifier.border(2.dp, habitColor.copy(alpha = 0.35f), CircleShape)
                         }
@@ -137,9 +158,13 @@ private fun DayHabitRow(item: DayHabitItem, onClick: () -> Unit) {
                     .clickable(onClick = onClick),
                 contentAlignment = Alignment.Center,
             ) {
-                if (item.marked || (item.isBuiltIn && item.value != null)) {
+                if (showFilled) {
                     Icon(
-                        if (isNegative || (item.isBuiltIn && !item.marked)) Icons.Rounded.Close else Icons.Rounded.Check,
+                        if (isNegative || isFailure || outcome == DayOutcome.NEUTRAL) {
+                            Icons.Rounded.Close
+                        } else {
+                            Icons.Rounded.Check
+                        },
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(18.dp),

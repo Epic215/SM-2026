@@ -131,6 +131,7 @@ class HabitsViewModel(
                 outcome = progress.todayOutcome ?: DayOutcome.PENDING,
                 minimumMinutes = progress.todayMinimumMinutes,
                 packageLabels = packageLabels,
+
             )
         }
         val builtInIds = builtInRows.mapTo(mutableSetOf()) { it.habit.id }

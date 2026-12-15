@@ -44,7 +44,6 @@ private fun formatSelectedApps(
         shown.joinToString(", ")
     }
 }
-
 @Composable
 fun ScreenTimeRow(
     row: BuiltInRowState,

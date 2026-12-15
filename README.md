@@ -1,5 +1,5 @@
 # SM-2026
-## Aplikacja do śledzenia nawyków
+## Aplikacja do śledzenia nawyków (HabitTracker)
 Aplikacja ma za zadanie pomagać użytkownikowi w budowaniu pozytywnych nawyków i ograniczaniu tych negatywnych. Ma umożliwiać codzienne zaznaczanie wykonanych nawyków, a następnie analizować ich liczbę oraz prezentować podsumowanie dnia i statystyki w dłuższym okresie.
 Dodatkowo użytkownik będzie mógł wybrać bardziej wyspecjalizowane, wbudowane nawyki, np. związane ze stopniową poprawą godziny wstawania albo z ograniczaniem zbyt długiego korzystania z wybranych stron i aplikacji.
 

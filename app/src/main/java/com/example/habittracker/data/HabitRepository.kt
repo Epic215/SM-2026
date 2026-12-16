@@ -6,6 +6,7 @@ import com.example.habittracker.data.model.Habit
 import com.example.habittracker.data.model.HabitEntry
 import com.example.habittracker.data.model.HabitSetting
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
@@ -18,6 +19,10 @@ class HabitRepository(private val dao: HabitDao) {
     fun observeAllHabits(): Flow<List<Habit>> = dao.observeAllHabits()
 
     fun observeHabit(id: Long): Flow<Habit?> = dao.observeHabit(id)
+
+    suspend fun getHabit(id: Long): Habit? = dao.observeHabit(id).first()
+
+    suspend fun getEntryValue(habitId: Long, date: LocalDate): Int? = dao.getEntry(habitId, date)?.value
 
     suspend fun addHabit(habit: Habit): Long = dao.insertHabit(habit)
 
@@ -60,6 +65,13 @@ class HabitRepository(private val dao: HabitDao) {
         return id
     }
 
+    suspend fun getSettings(habitId: Long): Map<String, String> = observeSettings(habitId).first()
+
+    suspend fun getAllSettings(): Map<Long, Map<String, String>> = observeAllSettings().first()
+
+    suspend fun saveSetting(habitId: Long, key: String, value: String) =
+        dao.upsertSettings(listOf(HabitSetting(habitId, key, value)))
+
     suspend fun saveEntry(habitId: Long, date: LocalDate, value: Int) =
         dao.upsertEntry(HabitEntry(habitId, date, value))
 
@@ -88,6 +100,9 @@ class HabitRepository(private val dao: HabitDao) {
         dao.observeFocusSessionsBetween(from, to)
 
     suspend fun getRunningFocusSession(habitId: Long): FocusSession? = dao.getRunningFocusSession(habitId)
+
+    suspend fun getFocusSessions(habitId: Long, date: LocalDate): List<FocusSession> =
+        dao.getFocusSessions(habitId, date)
 
     /** Returns the id of the new, running session. */
     suspend fun startFocusSession(habitId: Long, date: LocalDate, sessionIndex: Int, startedAt: Long): Long =

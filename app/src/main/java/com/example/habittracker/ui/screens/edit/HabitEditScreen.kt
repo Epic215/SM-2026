@@ -293,7 +293,7 @@ private fun TargetStepper(target: Int, onChange: (Int) -> Unit) {
 }
 
 @Composable
-private fun DaysPicker(selected: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit) {
+internal fun DaysPicker(selected: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,

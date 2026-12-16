@@ -48,6 +48,7 @@ fun HabitsScreen(
     onAddSporadic: () -> Unit,
     onAddBuiltIn: () -> Unit,
     onOpenHabit: (Long) -> Unit,
+    onOpenFocus: (habitId: Long, autoStart: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HabitsViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
@@ -69,6 +70,7 @@ fun HabitsScreen(
                 onAddSporadic = onAddSporadic,
                 onAddBuiltIn = onAddBuiltIn,
                 onOpenHabit = onOpenHabit,
+                onOpenFocus = onOpenFocus,
             )
         }
 
@@ -94,6 +96,7 @@ private fun HabitsList(
     onAddSporadic: () -> Unit,
     onAddBuiltIn: () -> Unit,
     onOpenHabit: (Long) -> Unit,
+    onOpenFocus: (habitId: Long, autoStart: Boolean) -> Unit,
 ) {
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
@@ -141,6 +144,7 @@ private fun HabitsList(
                     hasUsageAccess = uiState.hasUsageAccess,
                     onOpenUsageAccess = onOpenUsageAccess,
                     onSetValue = { value -> onSetBuiltInValue(row.habit.id, value) },
+                    onOpenFocus = { autoStart -> onOpenFocus(row.habit.id, autoStart) },
                     onClick = { onOpenHabit(row.habit.id) },
                 )
             }

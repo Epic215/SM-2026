@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.habittracker.data.model.HabitKind
 import com.example.habittracker.domain.builtin.DayOutcome
+import com.example.habittracker.domain.builtin.FocusSettings
 import com.example.habittracker.domain.builtin.ScreenTimeSettings
 import com.example.habittracker.domain.isNegative
 import com.example.habittracker.ui.screens.builtin.wakeup.formatMinutes
@@ -79,6 +80,11 @@ private fun DayHabitRow(item: DayHabitItem, onClick: () -> Unit) {
     } else {
         null
     }
+    val focusSessions = if (item.habit.kind == HabitKind.FOCUS) {
+        FocusSettings.from(item.settings).sessions
+    } else {
+        null
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -117,6 +123,15 @@ private fun DayHabitRow(item: DayHabitItem, onClick: () -> Unit) {
                         "Limit dotrzymany: ${item.value} min"
                     item.habit.kind == HabitKind.SCREEN_TIME && outcome == DayOutcome.FAILURE && item.value != null ->
                         "Przekroczono: ${item.value} min"
+                    item.habit.kind == HabitKind.FOCUS && !item.scheduled && item.value == null ->
+                        "Dzień wolny"
+                    item.habit.kind == HabitKind.FOCUS && outcome == DayOutcome.SUCCESS &&
+                        item.value != null && focusSessions != null ->
+                        "Ukończono ${item.value}/$focusSessions sesji"
+                    item.habit.kind == HabitKind.FOCUS && item.value != null && focusSessions != null ->
+                        "Przerwano: ${item.value}/$focusSessions sesji"
+                    item.habit.kind == HabitKind.FOCUS && outcome == DayOutcome.FAILURE ->
+                        "Nie rozpoczęto"
                     item.isBuiltIn && isPending -> "W trakcie dnia"
                     item.isBuiltIn -> "Brak wpisu"
                     isNegative && item.marked -> "Potknięcie"

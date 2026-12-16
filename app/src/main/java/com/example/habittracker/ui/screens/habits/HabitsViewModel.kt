@@ -3,12 +3,15 @@ package com.example.habittracker.ui.screens.habits
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.habittracker.data.HabitRepository
+import com.example.habittracker.data.focus.FocusBlockManager
 import com.example.habittracker.data.model.FrequencyType
 import com.example.habittracker.data.model.Habit
 import com.example.habittracker.data.model.HabitKind
 import com.example.habittracker.data.usage.UsageStatsReader
 import com.example.habittracker.domain.builtin.BuiltInHabits
 import com.example.habittracker.domain.builtin.DayOutcome
+import com.example.habittracker.domain.builtin.FocusHabit
+import com.example.habittracker.domain.builtin.FocusSettings
 import com.example.habittracker.domain.builtin.ScreenTimeSettings
 import com.example.habittracker.domain.habitProgress
 import com.example.habittracker.domain.isActiveOn
@@ -18,6 +21,7 @@ import com.example.habittracker.domain.startOfWeek
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
@@ -73,6 +77,7 @@ data class HabitsUiState(
 class HabitsViewModel(
     private val repository: HabitRepository,
     private val usageStatsReader: UsageStatsReader,
+    private val focusBlockManager: FocusBlockManager,
 ) : ViewModel() {
 
     private val today = LocalDate.now()
@@ -99,6 +104,22 @@ class HabitsViewModel(
                 Triple(habits, settings, entries)
             }.collect { (habits, settings, entries) ->
                 syncScreenTime(habits, settings, entries)
+            }
+        }
+        viewModelScope.launch {
+            repository.observeAllSettings().collectLatest { allSettings ->
+                val active = allSettings.filterValues { FocusHabit.activeBlockStart(it) != null }
+                if (active.isEmpty()) return@collectLatest
+                focusBlockManager.syncAll()
+                val nextEnd = active.values.minOfOrNull { map ->
+                    val start = FocusHabit.activeBlockStart(map) ?: return@minOfOrNull Long.MAX_VALUE
+                    FocusHabit.blockEnd(FocusSettings.from(map), start)
+                } ?: return@collectLatest
+                val remaining = nextEnd - System.currentTimeMillis()
+                if (remaining > 0) {
+                    delay(remaining + 200)
+                    focusBlockManager.syncAll()
+                }
             }
         }
     }
@@ -154,6 +175,7 @@ class HabitsViewModel(
         val (avoid, positive) = rows.partition { it.habit.isNegative }
         val (sporadic, scheduled) = positive.partition { it.habit.frequencyType == FrequencyType.NONE }
         val due = scheduled.filter { it.isDueToday }
+        val dueBuiltIn = builtInRows.filter { it.habit.isActiveOn(today) }
 
         HabitsUiState(
             days = days,
@@ -161,8 +183,8 @@ class HabitsViewModel(
             builtIn = builtInRows,
             sporadic = sporadic,
             avoid = avoid,
-            doneToday = due.count { it.isDoneToday } + builtInRows.count { it.outcome == DayOutcome.SUCCESS },
-            dueToday = due.size + builtInRows.size,
+            doneToday = due.count { it.isDoneToday } + dueBuiltIn.count { it.outcome == DayOutcome.SUCCESS },
+            dueToday = due.size + dueBuiltIn.size,
             slipsToday = avoid.count { it.isDoneToday },
             hasUsageAccess = usageStatsReader.hasUsageAccess(),
             isLoading = false,

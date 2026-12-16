@@ -82,6 +82,9 @@ interface HabitDao {
     @Query("SELECT * FROM focus_sessions WHERE date BETWEEN :from AND :to ORDER BY startedAt")
     fun observeFocusSessionsBetween(from: LocalDate, to: LocalDate): Flow<List<FocusSession>>
 
+    @Query("SELECT * FROM focus_sessions WHERE habitId = :habitId AND date = :date ORDER BY sessionIndex")
+    suspend fun getFocusSessions(habitId: Long, date: LocalDate): List<FocusSession>
+
     @Query(
         "SELECT * FROM focus_sessions WHERE habitId = :habitId AND endedAt IS NULL " +
             "ORDER BY startedAt DESC LIMIT 1"

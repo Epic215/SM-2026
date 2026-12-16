@@ -208,7 +208,7 @@ fun WakeUpSetupScreen(
 }
 
 @Composable
-private fun SettingRow(label: String, content: @Composable () -> Unit) {
+internal fun SettingRow(label: String, content: @Composable () -> Unit) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -227,7 +227,7 @@ private fun SettingRow(label: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SettingStepper(
+internal fun SettingStepper(
     label: String,
     value: String,
     onMinus: () -> Unit,

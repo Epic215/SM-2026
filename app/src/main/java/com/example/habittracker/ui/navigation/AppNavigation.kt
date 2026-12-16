@@ -26,6 +26,8 @@ import com.example.habittracker.data.model.HabitKind
 import com.example.habittracker.domain.builtin.BuiltInHabits
 import com.example.habittracker.ui.screens.builtin.BuiltInCatalogScreen
 import com.example.habittracker.ui.screens.builtin.BuiltInSetupScreen
+import com.example.habittracker.ui.screens.builtin.focus.FocusSessionScreen
+import com.example.habittracker.ui.screens.builtin.focus.FocusSessionViewModel
 import com.example.habittracker.ui.screens.builtin.wakeup.WakeUpSetupViewModel
 import com.example.habittracker.ui.screens.calendar.CalendarScreen
 import com.example.habittracker.ui.screens.details.HabitDetailsScreen
@@ -56,6 +58,10 @@ private const val BUILTIN_CATALOG_ROUTE = "builtin/catalog"
 private const val BUILTIN_SETUP_ROUTE = "builtin/setup"
 private const val BUILTIN_SETUP_ROUTE_PATTERN =
     "$BUILTIN_SETUP_ROUTE/{kind}?${WakeUpSetupViewModel.HABIT_ID_ARG}={${WakeUpSetupViewModel.HABIT_ID_ARG}}"
+private const val FOCUS_SESSION_ROUTE = "focus/session"
+private const val FOCUS_SESSION_ROUTE_PATTERN =
+    "$FOCUS_SESSION_ROUTE/{${FocusSessionViewModel.HABIT_ID_ARG}}" +
+        "?${FocusSessionViewModel.AUTO_START_ARG}={${FocusSessionViewModel.AUTO_START_ARG}}"
 
 @Composable
 fun AppNavigation() {
@@ -103,6 +109,11 @@ fun AppNavigation() {
                     },
                     onAddBuiltIn = { navController.navigate(BUILTIN_CATALOG_ROUTE) },
                     onOpenHabit = { id -> navController.navigate("$HABIT_DETAILS_ROUTE/$id") },
+                    onOpenFocus = { id, autoStart ->
+                        navController.navigate(
+                            "$FOCUS_SESSION_ROUTE/$id?${FocusSessionViewModel.AUTO_START_ARG}=$autoStart"
+                        )
+                    },
                 )
             }
             composable(TopLevelDestination.Calendar.route) { CalendarScreen() }
@@ -168,6 +179,18 @@ fun AppNavigation() {
             ) { entry ->
                 val kind = HabitKind.valueOf(entry.arguments?.getString("kind")!!)
                 BuiltInSetupScreen(kind = kind, onDone = { navController.popBackStack() })
+            }
+            composable(
+                route = FOCUS_SESSION_ROUTE_PATTERN,
+                arguments = listOf(
+                    navArgument(FocusSessionViewModel.HABIT_ID_ARG) { type = NavType.LongType },
+                    navArgument(FocusSessionViewModel.AUTO_START_ARG) {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    },
+                ),
+            ) {
+                FocusSessionScreen(onBack = { navController.popBackStack() })
             }
         }
     }

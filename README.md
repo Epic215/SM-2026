@@ -15,12 +15,12 @@ Dodatkowo użytkownik będzie mógł wybrać bardziej wyspecjalizowane, wbudowan
 | **Must** | Statystyki tygodniowe i miesięczne: liczba wykonań, skuteczność w procentach, aktualna i najdłuższa seria              | ✅ |
 | **Must** | Wbudowany nawyk: stopniowa poprawa godziny wstawania                                                                   | ✅ |
 | **Must** | Wbudowany nawyk: ograniczenie czasu na wybranych stronach i w aplikacjach                                              | ✅ |
-| **Should** | Ukrywanie zakończonych nawyków z zachowaniem ich historii i statystyk                                                  | |
-| **Should** | Dedykowane statystyki dla każdego wbudowanego nawyku, dopasowane do sposobu jego mierzenia                             | |
-| **Should** | Rozszerzona biblioteka wbudowanych nawyków                                                                             | |
-| **Should** | Wykonanie czytelnej instrukcji dla użytkonika                                                                          | |
-| **Should** | Nawyki mierzalne (np. liczba szklanek wody, minuty)                                                                    | |
-| **Should** | Przypomnienia                                                                                                          | |
+| **Should** | Ukrywanie zakończonych nawyków z zachowaniem ich historii i statystyk                                                  | ✅ |
+| **Should** | Dedykowane statystyki dla każdego wbudowanego nawyku, dopasowane do sposobu jego mierzenia                             | ✅ |
+| **Should** | Rozszerzona biblioteka wbudowanych nawyków                                                                             | ✅ |
+| **Should** | Wykonanie czytelnej instrukcji dla użytkownika                                                                         | |
+| **Should** | Nawyki mierzalne (np. liczba szklanek wody, minuty)                                                                    | ✅ |
+| **Should** | Przypomnienia                                                                                                          | ✅ |
 | **Could** | Notatki do wybranych dni                                                                                               | |
 | **Could** | Widget na ekran główny                                                                                                 | |
 | **Could** | Import danych                                                                                                          | |
@@ -46,3 +46,7 @@ Dodatkowo użytkownik będzie mógł wybrać bardziej wyspecjalizowane, wbudowan
 - **08.11.2026**: nawyki negatywne (potknięcia, dni bez potknięcia), kalendarz wszystkich nawyków, ekran statystyk z heatmapą i rankingiem
 - **14.11.2026**: wbudowany nawyk „wcześniejsze wstawanie”: katalog wbudowanych, ustawienia (cel, krok, tolerancja, czas na zaznaczenie), wpisywanie godziny, automatyczna porażka po deadline
 - **15.11.2026**: wbudowany nawyk „limit czasu w aplikacjach”: wybór appek, dzienny limit, odczyt UsageStatsManager, uprawnienie dostępu do danych o użyciu
+- **12.12.2026**: migracja bazy danych (v3) pod funkcje Should (zakończone, mierzalne i przypominane nawyki, tabela sesji skupienia)
+- **13.12.2026**: wbudowany nawyk „blok skupienia”: sesje Pomodoro o stałej porze z przerwami, dniami tygodnia, wibracją i przerywaniem po wyjściu z aplikacji
+- **14.12.2026**: nawyki mierzalne (pozytywne i negatywne): ilościowe z dowolnym dodawaniem wartości oraz czasowe ze stoperem dokładnym co do sekundy
+- **15.12.2026**: dedykowane statystyki i wykresy (wbudowane i mierzalne), uzupełnianie historii czasu w aplikacjach, ukrywanie zakończonych nawyków z zachowaniem statystyk oraz przypomnienia (AlarmManager)

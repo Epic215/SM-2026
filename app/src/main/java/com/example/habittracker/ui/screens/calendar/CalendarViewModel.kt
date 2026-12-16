@@ -48,7 +48,7 @@ class CalendarViewModel(private val repository: HabitRepository) : ViewModel() {
     private val selectedDate = MutableStateFlow(today)
 
     private val history = combine(
-        repository.observeActiveHabits(),
+        repository.observeAllHabits(),
         repository.observeEntries(from.startOfWeek(), today),
         repository.observeAllSettings(),
     ) { habits, entries, settings ->
@@ -70,9 +70,12 @@ class CalendarViewModel(private val repository: HabitRepository) : ViewModel() {
             completion = hist.completion,
             selectedDate = date,
             dayItems = hist.habits
-                .filter {
-                    !date.isBefore(it.startDate) || date in hist.doneByHabit[it.id].orEmpty() ||
-                        date in hist.valuesByHabit[it.id].orEmpty()
+                .filter { habit ->
+                    val activeRange = !date.isBefore(habit.startDate) &&
+                        (!habit.archived || habit.archivedOn == null || !date.isAfter(habit.archivedOn))
+                    activeRange ||
+                        date in hist.doneByHabit[habit.id].orEmpty() ||
+                        date in hist.valuesByHabit[habit.id].orEmpty()
                 }
                 .sortedBy { it.isNegative }
                 .map { habit ->
@@ -107,6 +110,26 @@ class CalendarViewModel(private val repository: HabitRepository) : ViewModel() {
             if (value == null) repository.removeEntry(habitId, date)
             else repository.saveEntry(habitId, date, value)
         }
+    }
+
+    fun setMeasurableValue(habitId: Long, date: LocalDate, value: Int) {
+        viewModelScope.launch { repository.setEntryValue(habitId, date, value) }
+    }
+
+    fun startStopwatch(habitId: Long) {
+        viewModelScope.launch { repository.startStopwatch(habitId) }
+    }
+
+    fun pauseStopwatch(habitId: Long) {
+        viewModelScope.launch { repository.pauseStopwatch(habitId) }
+    }
+
+    fun resetStopwatch(habitId: Long) {
+        viewModelScope.launch { repository.resetStopwatch(habitId) }
+    }
+
+    fun commitStopwatch(habitId: Long) {
+        viewModelScope.launch { repository.commitStopwatch(habitId, today) }
     }
 
     private data class CalendarHistory(

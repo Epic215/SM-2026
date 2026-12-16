@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.habittracker.data.HabitRepository
 import com.example.habittracker.data.model.Habit
 import com.example.habittracker.data.model.HabitKind
+import com.example.habittracker.data.reminder.ReminderScheduler
 import com.example.habittracker.data.usage.InstalledApp
 import com.example.habittracker.data.usage.UsageStatsReader
 import com.example.habittracker.domain.builtin.ScreenTimeHabit
@@ -23,6 +24,7 @@ data class ScreenTimeSetupUiState(
     val isEditing: Boolean = false,
     val name: String = ScreenTimeHabit.name,
     val settings: ScreenTimeSettings = ScreenTimeSettings.DEFAULT,
+    val reminderMinutes: Int? = null,
     val apps: List<InstalledApp> = emptyList(),
     val hasUsageAccess: Boolean = false,
     val appsLoading: Boolean = true,
@@ -36,6 +38,7 @@ class ScreenTimeSetupViewModel(
     savedStateHandle: SavedStateHandle,
     private val repository: HabitRepository,
     private val usageStatsReader: UsageStatsReader,
+    private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
 
     private val habitId: Long? = savedStateHandle.get<Long>(HABIT_ID_ARG)?.takeIf { it > 0 }
@@ -56,7 +59,11 @@ class ScreenTimeSetupViewModel(
                 val settings = repository.observeSettings(habitId).first()
                 original = habit
                 _uiState.update {
-                    it.copy(name = habit.name, settings = ScreenTimeSettings.from(settings))
+                    it.copy(
+                        name = habit.name,
+                        settings = ScreenTimeSettings.from(settings),
+                        reminderMinutes = habit.reminderMinutes,
+                    )
                 }
             }
         }
@@ -83,17 +90,24 @@ class ScreenTimeSetupViewModel(
 
     fun openUsageAccessSettings() = usageStatsReader.openUsageAccessSettings()
 
+    fun onReminderChange(minutes: Int?) = _uiState.update { it.copy(reminderMinutes = minutes) }
+
     fun save(onSaved: () -> Unit) {
         val state = _uiState.value
         if (!state.canSave) return
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
-            val habit = original?.copy(name = state.name.trim()) ?: Habit(
+            val habit = original?.copy(
+                name = state.name.trim(),
+                reminderMinutes = state.reminderMinutes,
+            ) ?: Habit(
                 name = state.name.trim(),
                 kind = HabitKind.SCREEN_TIME,
                 color = ScreenTimeHabit.defaultColor,
+                reminderMinutes = state.reminderMinutes,
             )
-            repository.saveBuiltInHabit(habit, state.settings.toMap())
+            val id = repository.saveBuiltInHabit(habit, state.settings.toMap())
+            reminderScheduler.schedule(habit.copy(id = id))
             onSaved()
         }
     }
@@ -102,6 +116,7 @@ class ScreenTimeSetupViewModel(
         val current = original ?: return
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
+            reminderScheduler.cancel(current.id)
             repository.deleteHabit(current)
             onDeleted()
         }

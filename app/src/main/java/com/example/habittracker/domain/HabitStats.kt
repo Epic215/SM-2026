@@ -50,13 +50,21 @@ fun calculateStats(
     val streakUnit =
         if (habit.frequencyType == FrequencyType.TIMES_PER_WEEK) StreakUnit.WEEKS else StreakUnit.DAYS
 
+    // Finished habits freeze their streak and history on archivedOn instead of decaying afterwards.
+    val endDate = if (habit.archived && habit.archivedOn != null && habit.archivedOn.isBefore(today)) {
+        habit.archivedOn
+    } else {
+        today
+    }
+    val endDecided = if (habit.archived) endDate in doneDates else isTodayDecided
+
     // Days marked before the start date (backfilled history) still count.
     val firstDone = doneDates.minByOrNull { it.toEpochDay() }
     val start = if (firstDone != null && firstDone.isBefore(habit.startDate)) firstDone else habit.startDate
 
     val daysSinceLastSlip = if (habit.isNegative) {
         val lastSlip = doneDates.maxByOrNull { it.toEpochDay() }
-        ChronoUnit.DAYS.between(lastSlip ?: start, today).toInt()
+        ChronoUnit.DAYS.between(lastSlip ?: start, endDate).toInt().coerceAtLeast(0)
     } else {
         null
     }
@@ -70,11 +78,11 @@ fun calculateStats(
     val periodFilter: DateRange
     when (streakUnit) {
         StreakUnit.DAYS -> {
-            outcomes = dailyOutcomes(effectiveHabit, doneDates, today, isTodayDecided)
+            outcomes = dailyOutcomes(effectiveHabit, doneDates, endDate, endDecided)
             periodFilter = range
         }
         StreakUnit.WEEKS -> {
-            outcomes = weeklyOutcomes(effectiveHabit, doneDates, today)
+            outcomes = weeklyOutcomes(effectiveHabit, doneDates, endDate)
             periodFilter = DateRange(range.start.startOfWeek(), range.end)
         }
     }

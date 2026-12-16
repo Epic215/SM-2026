@@ -7,6 +7,7 @@ object BuiltInHabits {
     val all: List<BuiltInHabit> = listOf(
         WakeUpHabit,
         ScreenTimeHabit,
+        FocusHabit,
     )
 
     fun find(kind: HabitKind): BuiltInHabit? = all.firstOrNull { it.kind == kind }

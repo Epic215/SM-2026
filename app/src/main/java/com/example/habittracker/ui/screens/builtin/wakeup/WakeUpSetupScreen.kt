@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.habittracker.domain.builtin.WakeUpHabit
 import com.example.habittracker.ui.AppViewModelProvider
+import com.example.habittracker.ui.components.ReminderSection
 
 private enum class TimeField { START, TARGET }
 
@@ -141,6 +142,11 @@ fun WakeUpSetupScreen(
                 canMinus = settings.deadlineMinutes - 10 >= maxOf(settings.toleranceMinutes, 10),
                 canPlus = settings.deadlineMinutes < 180,
             )
+            ReminderSection(
+                reminderMinutes = uiState.reminderMinutes,
+                onReminderChange = viewModel::onReminderChange,
+                defaultMinutes = WakeUpHabit.minimumMinutes(settings, 0),
+            )
 
             Text(
                 text = if (uiState.isGoalEarlier) {
@@ -208,7 +214,7 @@ fun WakeUpSetupScreen(
 }
 
 @Composable
-private fun SettingRow(label: String, content: @Composable () -> Unit) {
+internal fun SettingRow(label: String, content: @Composable () -> Unit) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -227,7 +233,7 @@ private fun SettingRow(label: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SettingStepper(
+internal fun SettingStepper(
     label: String,
     value: String,
     onMinus: () -> Unit,

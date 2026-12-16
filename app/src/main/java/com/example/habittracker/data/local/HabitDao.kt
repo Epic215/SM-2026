@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
 import androidx.room.Upsert
+import com.example.habittracker.data.model.FocusSession
 import com.example.habittracker.data.model.Habit
 import com.example.habittracker.data.model.HabitEntry
 import com.example.habittracker.data.model.HabitSetting
@@ -22,6 +23,10 @@ interface HabitDao {
 
     @Query("SELECT * FROM habits WHERE archived = 1 ORDER BY id")
     fun observeArchivedHabits(): Flow<List<Habit>>
+
+    /** Active and finished habits, for calendar and stats history. */
+    @Query("SELECT * FROM habits ORDER BY id")
+    fun observeAllHabits(): Flow<List<Habit>>
 
     @Query("SELECT * FROM habits WHERE id = :id")
     fun observeHabit(id: Long): Flow<Habit?>
@@ -64,4 +69,25 @@ interface HabitDao {
 
     @Query("DELETE FROM habit_entries WHERE habitId = :habitId AND date = :date")
     suspend fun deleteEntry(habitId: Long, date: LocalDate)
+
+    @Insert
+    suspend fun insertFocusSession(session: FocusSession): Long
+
+    @Update
+    suspend fun updateFocusSession(session: FocusSession)
+
+    @Query("SELECT * FROM focus_sessions WHERE habitId = :habitId ORDER BY startedAt")
+    fun observeFocusSessions(habitId: Long): Flow<List<FocusSession>>
+
+    @Query("SELECT * FROM focus_sessions WHERE date BETWEEN :from AND :to ORDER BY startedAt")
+    fun observeFocusSessionsBetween(from: LocalDate, to: LocalDate): Flow<List<FocusSession>>
+
+    @Query("SELECT * FROM focus_sessions WHERE habitId = :habitId AND date = :date ORDER BY sessionIndex")
+    suspend fun getFocusSessions(habitId: Long, date: LocalDate): List<FocusSession>
+
+    @Query(
+        "SELECT * FROM focus_sessions WHERE habitId = :habitId AND endedAt IS NULL " +
+            "ORDER BY startedAt DESC LIMIT 1"
+    )
+    suspend fun getRunningFocusSession(habitId: Long): FocusSession?
 }

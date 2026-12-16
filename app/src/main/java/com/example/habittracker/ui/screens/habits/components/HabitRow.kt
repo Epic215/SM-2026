@@ -4,35 +4,55 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.habittracker.data.model.FrequencyType
+import com.example.habittracker.data.model.Habit
+import com.example.habittracker.domain.formatCompactAmount
+import com.example.habittracker.domain.formatProgress
+import com.example.habittracker.domain.formatSeconds
+import com.example.habittracker.domain.isMarked
+import com.example.habittracker.domain.isMeasurable
 import com.example.habittracker.domain.isNegative
+import com.example.habittracker.domain.isTimeBased
+import com.example.habittracker.domain.progressFraction
 import com.example.habittracker.ui.screens.habits.DayCell
 import com.example.habittracker.ui.screens.habits.HabitRowState
+import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 import java.time.LocalDate
 
@@ -55,46 +75,13 @@ internal fun dayCountText(count: Int): String = if (count == 1) "1 dzień" else 
 @Composable
 fun HabitRow(
     row: HabitRowState,
+    today: LocalDate,
     onToggle: (LocalDate) -> Unit,
+    onEditMeasurable: (LocalDate) -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val habitColor = Color(row.habit.color)
-    HabitCard(onClick = onClick, modifier = modifier) {
-        ColorBar(habitColor)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = row.habit.name,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = row.frequencyLabel(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        row.days.forEach { day ->
-            Box(Modifier.width(DayCellWidth), contentAlignment = Alignment.Center) {
-                DayCircle(
-                    day = day,
-                    habitColor = habitColor,
-                    isNegative = row.habit.isNegative,
-                    onClick = { onToggle(day.date) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun HabitCard(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit,
-) {
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
@@ -102,16 +89,147 @@ private fun HabitCard(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
-        Row(
-            modifier = Modifier.padding(
-                start = RowStartPadding,
-                end = RowEndPadding,
-                top = 12.dp,
-                bottom = 12.dp,
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
+        Column {
+            Row(
+                modifier = Modifier.padding(
+                    start = RowStartPadding,
+                    end = RowEndPadding,
+                    top = 12.dp,
+                    bottom = 12.dp,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ColorBar(habitColor)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = row.habit.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = row.frequencyLabel(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                row.days.forEach { day ->
+                    Box(Modifier.width(DayCellWidth), contentAlignment = Alignment.Center) {
+                        DayCircle(
+                            habit = row.habit,
+                            day = day,
+                            habitColor = habitColor,
+                            onClick = {
+                                if (row.habit.isMeasurable) onEditMeasurable(day.date) else onToggle(day.date)
+                            },
+                        )
+                    }
+                }
+            }
+
+            if (row.habit.isMeasurable) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                MeasurableTodayBar(
+                    row = row,
+                    habitColor = habitColor,
+                    onAction = { onEditMeasurable(today) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MeasurableTodayBar(
+    row: HabitRowState,
+    habitColor: Color,
+    onAction: () -> Unit,
+) {
+    val habit = row.habit
+    val colors = MaterialTheme.colorScheme
+    val stopwatch = row.stopwatch
+
+    val nowMillis by produceState(System.currentTimeMillis(), stopwatch.isRunning) {
+        value = System.currentTimeMillis()
+        while (stopwatch.isRunning) {
+            delay(500)
+            value = System.currentTimeMillis()
+        }
+    }
+    val elapsed = if (habit.isTimeBased) stopwatch.elapsedSeconds(nowMillis) else 0
+    val liveValue = row.todayValue + elapsed
+    val isExceeded = habit.isNegative && habit.isMarked(liveValue)
+    val isReached = !habit.isNegative && habit.isMarked(liveValue)
+    val barColor = if (isExceeded) colors.tertiary else habitColor
+
+    val statusText = when {
+        habit.isTimeBased && stopwatch.isRunning ->
+            "Stoper: ${formatSeconds(elapsed)} · Dziś: ${formatProgress(habit, row.todayValue)}"
+        habit.isTimeBased && stopwatch.hasTime ->
+            "Pauza: ${formatSeconds(elapsed)} · Dziś: ${formatProgress(habit, row.todayValue)}"
+        else -> "Dziś: ${formatProgress(habit, row.todayValue)}"
+    }
+    val statusColor = when {
+        isExceeded -> colors.tertiary
+        habit.isTimeBased && stopwatch.isRunning -> colors.primary
+        isReached -> colors.secondary
+        else -> colors.onSurfaceVariant
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (stopwatch.isRunning || isExceeded || isReached) {
+                    FontWeight.Medium
+                } else {
+                    FontWeight.Normal
+                },
+                color = statusColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            LinearProgressIndicator(
+                progress = { habit.progressFraction(liveValue) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+                color = barColor,
+                trackColor = barColor.copy(alpha = 0.15f),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        FilledTonalButton(
+            onClick = onAction,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+            modifier = Modifier.height(34.dp),
+        ) {
+            Icon(
+                imageVector = when {
+                    habit.isTimeBased && stopwatch.isRunning -> Icons.Rounded.Timer
+                    habit.isTimeBased -> Icons.Rounded.PlayArrow
+                    else -> Icons.Rounded.Add
+                },
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = if (habit.isTimeBased) "Stoper" else "Dodaj",
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
     }
 }
 
@@ -127,12 +245,16 @@ private fun ColorBar(color: Color) {
 
 @Composable
 private fun DayCircle(
+    habit: Habit,
     day: DayCell,
     habitColor: Color,
-    isNegative: Boolean,
     onClick: () -> Unit,
 ) {
+    val isNegative = habit.isNegative
+    val isMeasurable = habit.isMeasurable
+    val hasPartial = isMeasurable && !day.done && day.value > 0
     val markColor = if (isNegative) MaterialTheme.colorScheme.tertiary else habitColor
+
     Box(
         modifier = Modifier
             .size(32.dp)
@@ -141,6 +263,9 @@ private fun DayCircle(
             .then(
                 when {
                     day.done -> Modifier.background(markColor)
+                    hasPartial -> Modifier
+                        .background(habitColor.copy(alpha = 0.2f))
+                        .border(1.5.dp, habitColor, CircleShape)
                     day.scheduled -> Modifier.border(2.dp, habitColor.copy(alpha = 0.35f), CircleShape)
                     else -> Modifier
                 }
@@ -148,6 +273,13 @@ private fun DayCircle(
         contentAlignment = Alignment.Center,
     ) {
         when {
+            isMeasurable && day.value > 0 -> Text(
+                text = formatCompactAmount(habit, day.value),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (day.done) Color.White else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
             day.done -> Icon(
                 if (isNegative) Icons.Rounded.Close else Icons.Rounded.Check,
                 contentDescription = null,

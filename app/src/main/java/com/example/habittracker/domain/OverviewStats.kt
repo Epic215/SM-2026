@@ -52,7 +52,7 @@ fun dayCompletion(
 ): Float? {
     val due = habits.filter { habit ->
         !habit.isNegative && (
-            BuiltInHabits.find(habit.kind) != null ||
+            (BuiltInHabits.find(habit.kind) != null && habit.isActiveOn(date)) ||
                 habit.isDueOn(date, doneByHabit[habit.id].orEmpty())
         ) && !date.isBefore(habit.startDate)
     }

@@ -75,4 +75,16 @@ class HabitScheduleTest {
         val habit = habit(FrequencyType.TIMES_PER_WEEK, target = 2)
         assertTrue(habit.isDueOn(date(11, 11), setOf(date(11, 5), date(11, 6))))
     }
+
+    @Test
+    fun archivedHabit_isInactiveAfterArchivedOn() {
+        val habit = habit(FrequencyType.DAILY, startDate = date(11, 1)).copy(
+            archived = true,
+            archivedOn = date(11, 8),
+        )
+        assertTrue(habit.isActiveOn(date(11, 7)))
+        assertTrue(habit.isActiveOn(date(11, 8)))
+        assertFalse(habit.isActiveOn(date(11, 9)))
+        assertFalse(habit.isDueOn(date(11, 9), emptySet()))
+    }
 }

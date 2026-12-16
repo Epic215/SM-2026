@@ -19,7 +19,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.habittracker.data.model.HabitKind
+import com.example.habittracker.domain.StopwatchState
 import com.example.habittracker.ui.AppViewModelProvider
+import com.example.habittracker.ui.components.MeasurableEntryDialog
 import com.example.habittracker.ui.screens.builtin.BuiltInDayDialog
 import com.example.habittracker.ui.screens.calendar.components.DayHabitsList
 import com.example.habittracker.ui.screens.details.components.CalendarDayCell
@@ -38,7 +40,9 @@ fun CalendarScreen(
     val today = viewModel.today
     val colors = MaterialTheme.colorScheme
     var editingHabitId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editingMeasurableId by rememberSaveable { mutableStateOf<Long?>(null) }
     val editing = uiState.dayItems.firstOrNull { it.habit.id == editingHabitId }
+    val editingMeasurable = uiState.dayItems.firstOrNull { it.habit.id == editingMeasurableId }
 
     Column(
         modifier = modifier
@@ -85,6 +89,7 @@ fun CalendarScreen(
             onEditBuiltIn = { item ->
                 if (item.habit.kind == HabitKind.WAKE_UP) editingHabitId = item.habit.id
             },
+            onEditMeasurable = { item -> editingMeasurableId = item.habit.id },
         )
     }
 
@@ -104,6 +109,24 @@ fun CalendarScreen(
                 editingHabitId = null
             },
             onDismiss = { editingHabitId = null },
+        )
+    }
+
+    editingMeasurable?.let { item ->
+        MeasurableEntryDialog(
+            habit = item.habit,
+            date = uiState.selectedDate,
+            isToday = uiState.selectedDate == today,
+            currentValue = item.value ?: 0,
+            stopwatch = StopwatchState.from(item.settings),
+            onSetValue = { value ->
+                viewModel.setMeasurableValue(item.habit.id, uiState.selectedDate, value)
+            },
+            onStartStopwatch = { viewModel.startStopwatch(item.habit.id) },
+            onPauseStopwatch = { viewModel.pauseStopwatch(item.habit.id) },
+            onResetStopwatch = { viewModel.resetStopwatch(item.habit.id) },
+            onCommitStopwatch = { viewModel.commitStopwatch(item.habit.id) },
+            onDismiss = { editingMeasurableId = null },
         )
     }
 }

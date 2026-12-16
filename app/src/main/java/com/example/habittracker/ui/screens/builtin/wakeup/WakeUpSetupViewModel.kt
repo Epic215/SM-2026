@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.habittracker.data.HabitRepository
 import com.example.habittracker.data.model.Habit
 import com.example.habittracker.data.model.HabitKind
+import com.example.habittracker.data.reminder.ReminderScheduler
 import com.example.habittracker.domain.builtin.WakeUpHabit
 import com.example.habittracker.domain.builtin.WakeUpSettings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,7 @@ data class WakeUpSetupUiState(
     val isEditing: Boolean = false,
     val name: String = WakeUpHabit.name,
     val settings: WakeUpSettings = WakeUpSettings.DEFAULT,
+    val reminderMinutes: Int? = null,
     val isSaving: Boolean = false,
 ) {
     val isGoalEarlier: Boolean get() = settings.targetMinutes < settings.startMinutes
@@ -28,6 +30,7 @@ data class WakeUpSetupUiState(
 class WakeUpSetupViewModel(
     savedStateHandle: SavedStateHandle,
     private val repository: HabitRepository,
+    private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
 
     private val habitId: Long? = savedStateHandle.get<Long>(HABIT_ID_ARG)?.takeIf { it > 0 }
@@ -42,7 +45,13 @@ class WakeUpSetupViewModel(
                 val habit = repository.observeHabit(habitId).first() ?: return@launch
                 val settings = repository.observeSettings(habitId).first()
                 original = habit
-                _uiState.update { it.copy(name = habit.name, settings = WakeUpSettings.from(settings)) }
+                _uiState.update {
+                    it.copy(
+                        name = habit.name,
+                        settings = WakeUpSettings.from(settings),
+                        reminderMinutes = habit.reminderMinutes,
+                    )
+                }
             }
         }
     }
@@ -52,18 +61,25 @@ class WakeUpSetupViewModel(
     fun updateSettings(transform: (WakeUpSettings) -> WakeUpSettings) =
         _uiState.update { it.copy(settings = transform(it.settings)) }
 
+    fun onReminderChange(minutes: Int?) = _uiState.update { it.copy(reminderMinutes = minutes) }
+
     fun save(onSaved: () -> Unit) {
         val state = _uiState.value
         if (!state.canSave) return
         _uiState.update { it.copy(isSaving = true) }
 
         viewModelScope.launch {
-            val habit = original?.copy(name = state.name.trim()) ?: Habit(
+            val habit = original?.copy(
+                name = state.name.trim(),
+                reminderMinutes = state.reminderMinutes,
+            ) ?: Habit(
                 name = state.name.trim(),
                 kind = HabitKind.WAKE_UP,
                 color = WakeUpHabit.defaultColor,
+                reminderMinutes = state.reminderMinutes,
             )
-            repository.saveBuiltInHabit(habit, state.settings.toMap())
+            val id = repository.saveBuiltInHabit(habit, state.settings.toMap())
+            reminderScheduler.schedule(habit.copy(id = id))
             onSaved()
         }
     }
@@ -72,6 +88,7 @@ class WakeUpSetupViewModel(
         val current = original ?: return
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
+            reminderScheduler.cancel(current.id)
             repository.deleteHabit(current)
             onDeleted()
         }

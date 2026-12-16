@@ -54,16 +54,27 @@ fun HabitRankingRow(
                 Modifier
                     .size(width = 4.dp, height = 32.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(habitColor)
+                    .background(if (summary.habit.archived) habitColor.copy(alpha = 0.45f) else habitColor)
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    text = summary.habit.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = summary.habit.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (summary.habit.archived) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Zakończony",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                }
                 Spacer(Modifier.height(6.dp))
                 if (rate != null) {
                     LinearProgressIndicator(

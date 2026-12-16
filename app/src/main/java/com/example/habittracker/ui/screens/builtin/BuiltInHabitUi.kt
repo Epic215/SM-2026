@@ -3,6 +3,9 @@ package com.example.habittracker.ui.screens.builtin
 import androidx.compose.runtime.Composable
 import com.example.habittracker.data.model.Habit
 import com.example.habittracker.data.model.HabitKind
+import com.example.habittracker.ui.screens.builtin.focus.FocusDetailsInfo
+import com.example.habittracker.ui.screens.builtin.focus.FocusRow
+import com.example.habittracker.ui.screens.builtin.focus.FocusSetupScreen
 import com.example.habittracker.ui.screens.builtin.screentime.ScreenTimeDetailsInfo
 import com.example.habittracker.ui.screens.builtin.screentime.ScreenTimeRow
 import com.example.habittracker.ui.screens.builtin.screentime.ScreenTimeSetupScreen
@@ -22,6 +25,7 @@ fun BuiltInHabitRow(
     hasUsageAccess: Boolean,
     onOpenUsageAccess: () -> Unit,
     onSetValue: (Int?) -> Unit,
+    onOpenFocus: (autoStart: Boolean) -> Unit,
     onClick: () -> Unit,
 ) {
     when (row.habit.kind) {
@@ -32,6 +36,7 @@ fun BuiltInHabitRow(
             onOpenUsageAccess = onOpenUsageAccess,
             onClick = onClick,
         )
+        HabitKind.FOCUS -> FocusRow(row = row, onOpenFocus = onOpenFocus, onClick = onClick)
         HabitKind.REGULAR -> Unit
     }
 }
@@ -41,6 +46,7 @@ fun BuiltInSetupScreen(kind: HabitKind, onDone: () -> Unit) {
     when (kind) {
         HabitKind.WAKE_UP -> WakeUpSetupScreen(onDone = onDone)
         HabitKind.SCREEN_TIME -> ScreenTimeSetupScreen(onDone = onDone)
+        HabitKind.FOCUS -> FocusSetupScreen(onDone = onDone)
         HabitKind.REGULAR -> Unit
     }
 }
@@ -65,6 +71,7 @@ fun BuiltInDetailsInfo(
             todayMinutes = todayMinutes,
             packageLabels = packageLabels,
         )
+        HabitKind.FOCUS -> FocusDetailsInfo(habit = habit, settings = settings)
         HabitKind.REGULAR -> Unit
     }
 }
@@ -91,6 +98,6 @@ fun BuiltInDayDialog(
             onRemove = onRemove,
             onDismiss = onDismiss,
         )
-        HabitKind.SCREEN_TIME, HabitKind.REGULAR -> Unit
+        HabitKind.SCREEN_TIME, HabitKind.REGULAR, HabitKind.FOCUS -> Unit
     }
 }

@@ -132,4 +132,27 @@ class HabitStatsTest {
         val result = stats(habit(startDate = today), date(11, 9), date(11, 10))
         assertEquals(2, result.currentStreak)
     }
+
+    @Test
+    fun archivedHabit_preservesStreakAndRateAfterArchivedOn() {
+        val finished = habit(startDate = date(11, 1)).copy(
+            archived = true,
+            archivedOn = date(11, 9),
+        )
+        val result = stats(finished, date(11, 7), date(11, 8), date(11, 9), period = StatsPeriod.WEEK)
+        assertEquals(3, result.currentStreak)
+        assertEquals(3, result.longestStreak)
+        assertEquals(1f, result.successRate!!, 0.001f)
+    }
+
+    @Test
+    fun archivedHabit_withoutEntryOnArchivedDay_doesNotBreakPriorStreak() {
+        val finished = habit(startDate = date(11, 1)).copy(
+            archived = true,
+            archivedOn = date(11, 10),
+        )
+        val result = stats(finished, date(11, 8), date(11, 9), period = StatsPeriod.WEEK)
+        assertEquals(2, result.currentStreak)
+        assertEquals(1f, result.successRate!!, 0.001f)
+    }
 }

@@ -51,14 +51,17 @@ class UsageStatsReader(private val context: Context) {
     }
 
     /** Sum of foreground time today for [packages], in whole minutes. */
-    fun foregroundMinutesToday(packages: Set<String>): Int {
+    fun foregroundMinutesToday(packages: Set<String>): Int = foregroundMinutesOn(packages, LocalDate.now())
+
+    /** Sum of foreground time on [date] for [packages], in whole minutes. */
+    fun foregroundMinutesOn(packages: Set<String>, date: LocalDate): Int {
         if (packages.isEmpty() || !hasUsageAccess()) return 0
         val usm = context.getSystemService(UsageStatsManager::class.java) ?: return 0
-        val start = LocalDate.now()
-            .atStartOfDay(ZoneId.systemDefault())
-            .toInstant()
-            .toEpochMilli()
-        val end = System.currentTimeMillis()
+        val zone = ZoneId.systemDefault()
+        val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = minOf(dayEnd, System.currentTimeMillis())
+        if (end <= start) return 0
         val events = usm.queryEvents(start, end)
 
         var totalMs = 0L

@@ -68,6 +68,7 @@ import com.example.habittracker.ui.AppViewModelProvider
 import com.example.habittracker.ui.components.MeasurableEntryDialog
 import com.example.habittracker.ui.screens.builtin.BuiltInDayDialog
 import com.example.habittracker.ui.screens.builtin.BuiltInDetailsInfo
+import com.example.habittracker.ui.screens.details.components.DedicatedStatsSection
 import com.example.habittracker.ui.screens.details.components.HabitMonthCalendar
 import com.example.habittracker.ui.screens.details.components.StatTile
 import com.example.habittracker.ui.screens.habits.components.dayCountText
@@ -167,6 +168,10 @@ fun HabitDetailsScreen(
 
             uiState.stats?.let { stats ->
                 StatsGrid(habit = habit, stats = stats, period = uiState.period, accent = habitColor)
+            }
+
+            uiState.dedicatedStats?.let { dedicated ->
+                DedicatedStatsSection(stats = dedicated, period = uiState.period, accent = habitColor)
             }
 
             Text(

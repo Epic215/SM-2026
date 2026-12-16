@@ -245,11 +245,22 @@ class HabitsViewModel(
         entries: List<com.example.habittracker.data.model.HabitEntry>,
     ) {
         if (!usageStatsReader.hasUsageAccess()) return
+        val entriesByHabit = entries.groupBy { it.habitId }
         val valueToday = entries.filter { it.date == today }.associate { it.habitId to it.value }
+        val weekAgo = today.minusDays(SCREEN_TIME_BACKFILL_DAYS)
         for (habit in habits) {
             if (habit.kind != HabitKind.SCREEN_TIME) continue
             val screenSettings = ScreenTimeSettings.from(settings[habit.id].orEmpty())
             if (screenSettings.packages.isEmpty()) continue
+            val existingDates = entriesByHabit[habit.id].orEmpty().mapTo(mutableSetOf()) { it.date }
+            var date = if (habit.startDate.isAfter(weekAgo)) habit.startDate else weekAgo
+            while (date.isBefore(today)) {
+                if (date !in existingDates) {
+                    val pastMinutes = usageStatsReader.foregroundMinutesOn(screenSettings.packages, date)
+                    repository.saveEntry(habit.id, date, pastMinutes)
+                }
+                date = date.plusDays(1)
+            }
             val minutes = usageStatsReader.foregroundMinutesToday(screenSettings.packages)
             if (valueToday[habit.id] != minutes) {
                 repository.saveEntry(habit.id, today, minutes)
@@ -259,5 +270,6 @@ class HabitsViewModel(
 
     companion object {
         const val VISIBLE_DAYS = 5
+        private const val SCREEN_TIME_BACKFILL_DAYS = 7L
     }
 }

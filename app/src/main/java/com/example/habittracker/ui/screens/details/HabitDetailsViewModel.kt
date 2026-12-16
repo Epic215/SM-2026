@@ -4,13 +4,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.habittracker.data.HabitRepository
+import com.example.habittracker.data.model.FocusSession
 import com.example.habittracker.data.model.Habit
 import com.example.habittracker.data.model.HabitKind
 import com.example.habittracker.data.usage.UsageStatsReader
+import com.example.habittracker.domain.DedicatedStats
 import com.example.habittracker.domain.HabitStats
 import com.example.habittracker.domain.StatsPeriod
 import com.example.habittracker.domain.builtin.BuiltInHabits
 import com.example.habittracker.domain.builtin.ScreenTimeSettings
+import com.example.habittracker.domain.calculateDedicatedStats
 import com.example.habittracker.domain.calculateStats
 import com.example.habittracker.domain.habitProgress
 import kotlinx.coroutines.delay
@@ -32,6 +35,7 @@ data class HabitDetailsUiState(
     val doneDates: Set<LocalDate> = emptySet(),
     val period: StatsPeriod = StatsPeriod.WEEK,
     val stats: HabitStats? = null,
+    val dedicatedStats: DedicatedStats? = null,
     val isBuiltIn: Boolean = false,
     val todayMinimumMinutes: Int? = null,
     /** packageName → launcher label; screen-time only. */
@@ -70,6 +74,16 @@ class HabitDetailsViewModel(
                 if (habit?.kind != HabitKind.SCREEN_TIME || !usageStatsReader.hasUsageAccess()) return@collect
                 val screenSettings = ScreenTimeSettings.from(settings)
                 if (screenSettings.packages.isEmpty()) return@collect
+                val datesWithEntry = entries.mapTo(mutableSetOf()) { it.date }
+                val weekAgo = today.minusDays(SCREEN_TIME_BACKFILL_DAYS)
+                var date = if (habit.startDate.isAfter(weekAgo)) habit.startDate else weekAgo
+                while (date.isBefore(today)) {
+                    if (date !in datesWithEntry) {
+                        val pastMinutes = usageStatsReader.foregroundMinutesOn(screenSettings.packages, date)
+                        repository.saveEntry(habitId, date, pastMinutes)
+                    }
+                    date = date.plusDays(1)
+                }
                 val minutes = usageStatsReader.foregroundMinutesToday(screenSettings.packages)
                 val current = entries.firstOrNull { it.date == today }?.value
                 if (current != minutes) repository.saveEntry(habitId, today, minutes)
@@ -77,13 +91,30 @@ class HabitDetailsViewModel(
         }
     }
 
-    val uiState: StateFlow<HabitDetailsUiState> = combine(
+    private data class HabitData(
+        val habit: Habit?,
+        val entries: List<com.example.habittracker.data.model.HabitEntry>,
+        val settings: Map<String, String>,
+        val focusSessions: List<FocusSession>,
+    )
+
+    private val habitData = combine(
         repository.observeHabit(habitId),
         repository.observeEntriesForHabit(habitId),
         repository.observeSettings(habitId),
+        repository.observeFocusSessions(habitId),
+        ::HabitData,
+    )
+
+    val uiState: StateFlow<HabitDetailsUiState> = combine(
+        habitData,
         period,
         now,
-    ) { habit, entries, settings, period, now ->
+    ) { data, period, now ->
+        val habit = data.habit
+        val entries = data.entries
+        val settings = data.settings
+        val entriesByDate = entries.associate { it.date to it.value }
         val progress = habit?.let { habitProgress(it, entries, settings, now) }
         val packageLabels = if (habit?.kind == HabitKind.SCREEN_TIME) {
             usageStatsReader.labelsFor(ScreenTimeSettings.from(settings).packages)
@@ -93,7 +124,7 @@ class HabitDetailsViewModel(
         HabitDetailsUiState(
             habit = habit,
             settings = settings,
-            entriesByDate = entries.associate { it.date to it.value },
+            entriesByDate = entriesByDate,
             doneDates = progress?.doneDates.orEmpty(),
             period = period,
             stats = habit?.let {
@@ -104,6 +135,9 @@ class HabitDetailsViewModel(
                     today,
                     progress?.isTodayDecided ?: false,
                 )
+            },
+            dedicatedStats = habit?.let {
+                calculateDedicatedStats(it, entriesByDate, settings, data.focusSessions, period, now)
             },
             isBuiltIn = habit != null && BuiltInHabits.find(habit.kind) != null,
             todayMinimumMinutes = progress?.todayMinimumMinutes,
@@ -152,5 +186,6 @@ class HabitDetailsViewModel(
 
     companion object {
         const val HABIT_ID_ARG = "habitId"
+        private const val SCREEN_TIME_BACKFILL_DAYS = 7L
     }
 }

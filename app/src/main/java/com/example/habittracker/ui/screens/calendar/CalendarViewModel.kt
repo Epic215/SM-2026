@@ -48,7 +48,7 @@ class CalendarViewModel(private val repository: HabitRepository) : ViewModel() {
     private val selectedDate = MutableStateFlow(today)
 
     private val history = combine(
-        repository.observeActiveHabits(),
+        repository.observeAllHabits(),
         repository.observeEntries(from.startOfWeek(), today),
         repository.observeAllSettings(),
     ) { habits, entries, settings ->
@@ -70,9 +70,12 @@ class CalendarViewModel(private val repository: HabitRepository) : ViewModel() {
             completion = hist.completion,
             selectedDate = date,
             dayItems = hist.habits
-                .filter {
-                    !date.isBefore(it.startDate) || date in hist.doneByHabit[it.id].orEmpty() ||
-                        date in hist.valuesByHabit[it.id].orEmpty()
+                .filter { habit ->
+                    val activeRange = !date.isBefore(habit.startDate) &&
+                        (!habit.archived || habit.archivedOn == null || !date.isAfter(habit.archivedOn))
+                    activeRange ||
+                        date in hist.doneByHabit[habit.id].orEmpty() ||
+                        date in hist.valuesByHabit[habit.id].orEmpty()
                 }
                 .sortedBy { it.isNegative }
                 .map { habit ->

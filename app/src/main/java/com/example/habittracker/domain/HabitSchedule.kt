@@ -10,6 +10,7 @@ fun LocalDate.startOfWeek(): LocalDate = with(TemporalAdjusters.previousOrSame(D
 
 fun Habit.isActiveOn(date: LocalDate): Boolean {
     if (date.isBefore(startDate)) return false
+    if (archived && archivedOn != null && date.isAfter(archivedOn)) return false
     return when (frequencyType) {
         FrequencyType.DAILY, FrequencyType.TIMES_PER_WEEK -> true
         FrequencyType.SPECIFIC_DAYS -> date.dayOfWeek in daysOfWeek

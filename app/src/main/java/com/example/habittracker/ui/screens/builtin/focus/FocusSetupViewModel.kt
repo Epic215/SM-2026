@@ -7,6 +7,7 @@ import com.example.habittracker.data.HabitRepository
 import com.example.habittracker.data.model.FrequencyType
 import com.example.habittracker.data.model.Habit
 import com.example.habittracker.data.model.HabitKind
+import com.example.habittracker.data.reminder.ReminderScheduler
 import com.example.habittracker.domain.builtin.FocusHabit
 import com.example.habittracker.domain.builtin.FocusSettings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,7 @@ data class FocusSetupUiState(
     val name: String = FocusHabit.name,
     val settings: FocusSettings = FocusSettings.DEFAULT,
     val days: Set<DayOfWeek> = DEFAULT_DAYS,
+    val reminderMinutes: Int? = null,
     val isSaving: Boolean = false,
 ) {
     val canSave: Boolean get() = !isSaving && name.isNotBlank() && days.isNotEmpty()
@@ -36,6 +38,7 @@ data class FocusSetupUiState(
 class FocusSetupViewModel(
     savedStateHandle: SavedStateHandle,
     private val repository: HabitRepository,
+    private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
 
     private val habitId: Long? = savedStateHandle.get<Long>(HABIT_ID_ARG)?.takeIf { it > 0 }
@@ -59,6 +62,7 @@ class FocusSetupViewModel(
                         } else {
                             DayOfWeek.entries.toSet()
                         },
+                        reminderMinutes = habit.reminderMinutes,
                     )
                 }
             }
@@ -74,6 +78,8 @@ class FocusSetupViewModel(
         it.copy(days = if (day in it.days) it.days - day else it.days + day)
     }
 
+    fun onReminderChange(minutes: Int?) = _uiState.update { it.copy(reminderMinutes = minutes) }
+
     fun save(onSaved: () -> Unit) {
         val state = _uiState.value
         if (!state.canSave) return
@@ -84,8 +90,10 @@ class FocusSetupViewModel(
                 name = state.name.trim(),
                 frequencyType = FrequencyType.SPECIFIC_DAYS,
                 daysOfWeek = state.days,
+                reminderMinutes = state.reminderMinutes,
             )
-            repository.saveBuiltInHabit(habit, state.settings.toMap())
+            val id = repository.saveBuiltInHabit(habit, state.settings.toMap())
+            reminderScheduler.schedule(habit.copy(id = id))
             onSaved()
         }
     }
@@ -94,6 +102,7 @@ class FocusSetupViewModel(
         val current = original ?: return
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
+            reminderScheduler.cancel(current.id)
             repository.deleteHabit(current)
             onDeleted()
         }

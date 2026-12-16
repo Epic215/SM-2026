@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.habittracker.domain.builtin.FocusSettings
 import com.example.habittracker.ui.AppViewModelProvider
+import com.example.habittracker.ui.components.ReminderSection
 import com.example.habittracker.ui.screens.builtin.wakeup.SettingRow
 import com.example.habittracker.ui.screens.builtin.wakeup.SettingStepper
 import com.example.habittracker.ui.screens.builtin.wakeup.WakeUpTimeDialog
@@ -136,6 +137,12 @@ fun FocusSetupScreen(
 
             Text(text = "Dni", style = MaterialTheme.typography.titleSmall)
             DaysPicker(selected = uiState.days, onToggle = viewModel::toggleDay)
+
+            ReminderSection(
+                reminderMinutes = uiState.reminderMinutes,
+                onReminderChange = viewModel::onReminderChange,
+                defaultMinutes = (settings.startMinutes - 5).coerceAtLeast(0),
+            )
 
             Text(
                 text = if (uiState.days.isEmpty()) {

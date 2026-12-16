@@ -70,6 +70,7 @@ data class HabitsUiState(
     val builtIn: List<BuiltInRowState> = emptyList(),
     val sporadic: List<HabitRowState> = emptyList(),
     val avoid: List<HabitRowState> = emptyList(),
+    val archived: List<Habit> = emptyList(),
     val doneToday: Int = 0,
     val dueToday: Int = 0,
     val slipsToday: Int = 0,
@@ -77,7 +78,7 @@ data class HabitsUiState(
     val isLoading: Boolean = true,
 ) {
     val isEmpty: Boolean
-        get() = scheduled.isEmpty() && builtIn.isEmpty() && sporadic.isEmpty() && avoid.isEmpty()
+        get() = scheduled.isEmpty() && builtIn.isEmpty() && sporadic.isEmpty() && avoid.isEmpty() && archived.isEmpty()
 }
 
 class HabitsViewModel(
@@ -132,10 +133,11 @@ class HabitsViewModel(
 
     val uiState: StateFlow<HabitsUiState> = combine(
         repository.observeActiveHabits(),
+        repository.observeArchivedHabits(),
         repository.observeAllEntries(),
         repository.observeAllSettings(),
         now,
-    ) { habits, allEntries, settings, now ->
+    ) { habits, archivedHabits, allEntries, settings, now ->
         val weekEntries = allEntries.filter { !it.date.isBefore(from) && !it.date.isAfter(today) }
         val weekValuesByHabit = weekEntries
             .groupBy { it.habitId }
@@ -199,6 +201,7 @@ class HabitsViewModel(
             builtIn = builtInRows,
             sporadic = sporadic,
             avoid = avoid,
+            archived = archivedHabits,
             doneToday = due.count { it.isDoneToday } + dueBuiltIn.count { it.outcome == DayOutcome.SUCCESS },
             dueToday = due.size + dueBuiltIn.size,
             slipsToday = avoid.count { it.isDoneToday },

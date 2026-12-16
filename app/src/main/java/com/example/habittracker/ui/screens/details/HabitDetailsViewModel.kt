@@ -7,6 +7,7 @@ import com.example.habittracker.data.HabitRepository
 import com.example.habittracker.data.model.FocusSession
 import com.example.habittracker.data.model.Habit
 import com.example.habittracker.data.model.HabitKind
+import com.example.habittracker.data.reminder.ReminderScheduler
 import com.example.habittracker.data.usage.UsageStatsReader
 import com.example.habittracker.domain.DedicatedStats
 import com.example.habittracker.domain.HabitStats
@@ -47,6 +48,7 @@ class HabitDetailsViewModel(
     savedStateHandle: SavedStateHandle,
     private val repository: HabitRepository,
     private val usageStatsReader: UsageStatsReader,
+    private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
 
     private val habitId: Long = checkNotNull(savedStateHandle[HABIT_ID_ARG])
@@ -71,7 +73,7 @@ class HabitDetailsViewModel(
             ) { habit, settings, entries, _ ->
                 Triple(habit, settings, entries)
             }.collect { (habit, settings, entries) ->
-                if (habit?.kind != HabitKind.SCREEN_TIME || !usageStatsReader.hasUsageAccess()) return@collect
+                if (habit?.kind != HabitKind.SCREEN_TIME || habit.archived || !usageStatsReader.hasUsageAccess()) return@collect
                 val screenSettings = ScreenTimeSettings.from(settings)
                 if (screenSettings.packages.isEmpty()) return@collect
                 val datesWithEntry = entries.mapTo(mutableSetOf()) { it.date }
@@ -182,6 +184,18 @@ class HabitDetailsViewModel(
 
     fun commitStopwatch() {
         viewModelScope.launch { repository.commitStopwatch(habitId, today) }
+    }
+
+    fun setArchived(archived: Boolean) {
+        val current = uiState.value.habit ?: return
+        viewModelScope.launch {
+            repository.setArchived(current, archived)
+            if (archived) {
+                reminderScheduler.cancel(current.id)
+            } else {
+                reminderScheduler.schedule(current.copy(archived = false, archivedOn = null))
+            }
+        }
     }
 
     companion object {

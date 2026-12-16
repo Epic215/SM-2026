@@ -31,7 +31,7 @@ class StatsViewModel(repository: HabitRepository) : ViewModel() {
     private val period = MutableStateFlow(StatsPeriod.WEEK)
 
     val uiState: StateFlow<StatsUiState> = combine(
-        repository.observeActiveHabits(),
+        repository.observeAllHabits(),
         repository.observeAllEntries(),
         repository.observeAllSettings(),
         period,

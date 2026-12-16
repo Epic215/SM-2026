@@ -8,6 +8,7 @@ import com.example.habittracker.data.HabitRepository
 import com.example.habittracker.data.model.FrequencyType
 import com.example.habittracker.data.model.Habit
 import com.example.habittracker.data.model.HabitType
+import com.example.habittracker.data.reminder.ReminderScheduler
 import com.example.habittracker.domain.UNIT_HOURS
 import com.example.habittracker.domain.UNIT_MINUTES
 import com.example.habittracker.domain.isTimeBased
@@ -35,6 +36,7 @@ data class HabitEditUiState(
     val frequencyType: FrequencyType = FrequencyType.DAILY,
     val target: Int = 3,
     val daysOfWeek: Set<DayOfWeek> = emptySet(),
+    val reminderMinutes: Int? = null,
     val isSaving: Boolean = false,
 ) {
     val parsedGoal: Int? get() = goalText.toIntOrNull()
@@ -55,6 +57,7 @@ data class HabitEditUiState(
 class HabitEditViewModel(
     savedStateHandle: SavedStateHandle,
     private val repository: HabitRepository,
+    private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
 
     private val habitId: Long? = savedStateHandle.get<Long>(HABIT_ID_ARG)?.takeIf { it > 0 }
@@ -108,6 +111,7 @@ class HabitEditViewModel(
                         frequencyType = habit.frequencyType,
                         target = if (habit.frequencyType == FrequencyType.TIMES_PER_WEEK) habit.target else it.target,
                         daysOfWeek = habit.daysOfWeek,
+                        reminderMinutes = habit.reminderMinutes,
                     )
                 }
             }
@@ -160,6 +164,8 @@ class HabitEditViewModel(
         it.copy(daysOfWeek = if (day in it.daysOfWeek) it.daysOfWeek - day else it.daysOfWeek + day)
     }
 
+    fun onReminderChange(minutes: Int?) = _uiState.update { it.copy(reminderMinutes = minutes) }
+
     fun save(onSaved: () -> Unit) {
         val state = _uiState.value
         if (!state.canSave) return
@@ -181,34 +187,37 @@ class HabitEditViewModel(
 
         viewModelScope.launch {
             val current = original
-            if (current == null) {
-                repository.addHabit(
-                    Habit(
-                        type = state.type,
-                        name = state.name.trim(),
-                        description = state.description.trim(),
-                        frequencyType = frequency,
-                        target = target,
-                        daysOfWeek = days,
-                        color = state.color,
-                        goalValue = goalValue,
-                        unit = unit,
-                    )
+            val savedHabit = if (current == null) {
+                val habit = Habit(
+                    type = state.type,
+                    name = state.name.trim(),
+                    description = state.description.trim(),
+                    frequencyType = frequency,
+                    target = target,
+                    daysOfWeek = days,
+                    color = state.color,
+                    goalValue = goalValue,
+                    unit = unit,
+                    reminderMinutes = state.reminderMinutes,
                 )
+                val id = repository.addHabit(habit)
+                habit.copy(id = id)
             } else {
-                repository.updateHabit(
-                    current.copy(
-                        name = state.name.trim(),
-                        description = state.description.trim(),
-                        frequencyType = frequency,
-                        target = target,
-                        daysOfWeek = days,
-                        color = state.color,
-                        goalValue = goalValue,
-                        unit = unit,
-                    )
+                val updated = current.copy(
+                    name = state.name.trim(),
+                    description = state.description.trim(),
+                    frequencyType = frequency,
+                    target = target,
+                    daysOfWeek = days,
+                    color = state.color,
+                    goalValue = goalValue,
+                    unit = unit,
+                    reminderMinutes = state.reminderMinutes,
                 )
+                repository.updateHabit(updated)
+                updated
             }
+            reminderScheduler.schedule(savedHabit)
             onSaved()
         }
     }
@@ -217,6 +226,7 @@ class HabitEditViewModel(
         val current = original ?: return
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
+            reminderScheduler.cancel(current.id)
             repository.deleteHabit(current)
             onDeleted()
         }

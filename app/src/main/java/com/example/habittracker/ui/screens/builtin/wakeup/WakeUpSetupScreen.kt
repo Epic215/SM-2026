@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.habittracker.domain.builtin.WakeUpHabit
 import com.example.habittracker.ui.AppViewModelProvider
+import com.example.habittracker.ui.components.ReminderSection
 
 private enum class TimeField { START, TARGET }
 
@@ -140,6 +141,11 @@ fun WakeUpSetupScreen(
                 onPlus = { viewModel.updateSettings { it.copy(deadlineMinutes = it.deadlineMinutes + 10) } },
                 canMinus = settings.deadlineMinutes - 10 >= maxOf(settings.toleranceMinutes, 10),
                 canPlus = settings.deadlineMinutes < 180,
+            )
+            ReminderSection(
+                reminderMinutes = uiState.reminderMinutes,
+                onReminderChange = viewModel::onReminderChange,
+                defaultMinutes = WakeUpHabit.minimumMinutes(settings, 0),
             )
 
             Text(

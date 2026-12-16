@@ -25,25 +25,45 @@ object AppViewModelProvider {
                 habitTrackerApp().focusBlockManager,
             )
         }
-        initializer { HabitEditViewModel(createSavedStateHandle(), habitTrackerApp().repository) }
+        initializer {
+            HabitEditViewModel(
+                createSavedStateHandle(),
+                habitTrackerApp().repository,
+                habitTrackerApp().reminderScheduler,
+            )
+        }
         initializer {
             HabitDetailsViewModel(
                 createSavedStateHandle(),
                 habitTrackerApp().repository,
                 habitTrackerApp().usageStatsReader,
+                habitTrackerApp().reminderScheduler,
             )
         }
         initializer { CalendarViewModel(habitTrackerApp().repository) }
         initializer { StatsViewModel(habitTrackerApp().repository) }
-        initializer { WakeUpSetupViewModel(createSavedStateHandle(), habitTrackerApp().repository) }
+        initializer {
+            WakeUpSetupViewModel(
+                createSavedStateHandle(),
+                habitTrackerApp().repository,
+                habitTrackerApp().reminderScheduler,
+            )
+        }
         initializer {
             ScreenTimeSetupViewModel(
                 createSavedStateHandle(),
                 habitTrackerApp().repository,
                 habitTrackerApp().usageStatsReader,
+                habitTrackerApp().reminderScheduler,
             )
         }
-        initializer { FocusSetupViewModel(createSavedStateHandle(), habitTrackerApp().repository) }
+        initializer {
+            FocusSetupViewModel(
+                createSavedStateHandle(),
+                habitTrackerApp().repository,
+                habitTrackerApp().reminderScheduler,
+            )
+        }
         initializer {
             FocusSessionViewModel(
                 createSavedStateHandle(),

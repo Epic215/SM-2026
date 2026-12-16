@@ -110,14 +110,19 @@ private fun calculateWakeUpStats(
     var successCount = 0
     var currentMinimum = WakeUpHabit.minimumMinutes(settings, 0)
 
+    val evalEnd = if (habit.archived && habit.archivedOn != null && habit.archivedOn.isBefore(today)) {
+        habit.archivedOn
+    } else {
+        today
+    }
     val firstEntry = entriesByDate.keys.minByOrNull { it.toEpochDay() }
     val evalStart = if (firstEntry != null && firstEntry.isBefore(habit.startDate)) firstEntry else habit.startDate
     var cursor = evalStart
-    while (!cursor.isAfter(today)) {
+    while (!cursor.isAfter(evalEnd)) {
         val minimum = WakeUpHabit.minimumMinutes(settings, successCount)
         val outcome = WakeUpHabit.outcomeForMinimum(settings, minimum, cursor, entriesByDate[cursor], now)
         outcomesByDate[cursor] = outcome
-        if (cursor == today) currentMinimum = minimum
+        if (cursor == evalEnd) currentMinimum = minimum
         if (outcome == DayOutcome.SUCCESS) successCount++
         cursor = cursor.plusDays(1)
     }

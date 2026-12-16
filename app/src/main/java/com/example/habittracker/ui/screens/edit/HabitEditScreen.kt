@@ -57,6 +57,7 @@ import com.example.habittracker.domain.UNIT_MINUTES
 import com.example.habittracker.domain.timeUnitLabel
 import com.example.habittracker.ui.AppViewModelProvider
 import com.example.habittracker.ui.components.HabitColors
+import com.example.habittracker.ui.components.ReminderSection
 import com.example.habittracker.ui.screens.habits.components.shortLabel
 import java.time.DayOfWeek
 
@@ -180,6 +181,13 @@ fun HabitEditScreen(
                         else -> Unit
                     }
                 }
+            }
+
+            Section("Przypomnienie") {
+                ReminderSection(
+                    reminderMinutes = uiState.reminderMinutes,
+                    onReminderChange = viewModel::onReminderChange,
+                )
             }
         }
 

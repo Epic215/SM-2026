@@ -1,5 +1,8 @@
 package com.example.habittracker.ui.screens.habits
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,14 +12,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,10 +35,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.habittracker.data.model.Habit
 import com.example.habittracker.ui.AppViewModelProvider
 import com.example.habittracker.ui.components.MeasurableEntryDialog
 import com.example.habittracker.ui.screens.builtin.BuiltInHabitRow
@@ -136,6 +148,7 @@ private fun HabitsList(
     onOpenFocus: (habitId: Long, autoStart: Boolean) -> Unit,
 ) {
     val today = uiState.days.last()
+    var showArchived by rememberSaveable { mutableStateOf(false) }
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -214,6 +227,79 @@ private fun HabitsList(
                     onToggle = { date -> onToggle(row.habit.id, date) },
                     onEditMeasurable = { date -> onEditMeasurable(row.habit.id, date) },
                     onClick = { onOpenHabit(row.habit.id) },
+                )
+            }
+        }
+
+        if (uiState.archived.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp, start = 4.dp)
+                        .clickable { showArchived = !showArchived }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Zakończone (${uiState.archived.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = if (showArchived) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = if (showArchived) "Zwiń zakończone" else "Rozwiń zakończone",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (showArchived) {
+                items(uiState.archived, key = { "archived_${it.id}" }) { habit ->
+                    ArchivedHabitRow(habit = habit, onClick = { onOpenHabit(habit.id) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArchivedHabitRow(habit: Habit, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val finishedText = habit.archivedOn?.let { date ->
+        "Zakończony ${date.dayOfMonth}.${"%02d".format(date.monthValue)}.${date.year}"
+    } ?: "Zakończony"
+
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.outline),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(width = 4.dp, height = 32.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color(habit.color).copy(alpha = 0.45f))
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = habit.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = finishedText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
                 )
             }
         }

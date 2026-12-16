@@ -15,6 +15,8 @@ class HabitRepository(private val dao: HabitDao) {
 
     fun observeActiveHabits(): Flow<List<Habit>> = dao.observeActiveHabits()
 
+    suspend fun getActiveHabits(): List<Habit> = dao.observeActiveHabits().first()
+
     fun observeArchivedHabits(): Flow<List<Habit>> = dao.observeArchivedHabits()
 
     fun observeAllHabits(): Flow<List<Habit>> = dao.observeAllHabits()

@@ -20,10 +20,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -32,6 +34,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -68,6 +71,7 @@ import com.example.habittracker.ui.AppViewModelProvider
 import com.example.habittracker.ui.components.MeasurableEntryDialog
 import com.example.habittracker.ui.screens.builtin.BuiltInDayDialog
 import com.example.habittracker.ui.screens.builtin.BuiltInDetailsInfo
+import com.example.habittracker.ui.screens.builtin.wakeup.formatMinutes
 import com.example.habittracker.ui.screens.details.components.DedicatedStatsSection
 import com.example.habittracker.ui.screens.details.components.HabitMonthCalendar
 import com.example.habittracker.ui.screens.details.components.StatTile
@@ -86,6 +90,7 @@ fun HabitDetailsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val habit = uiState.habit
     var editingDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    var showArchiveDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(uiState.isLoading, habit) {
         if (!uiState.isLoading && habit == null) onBack()
@@ -122,8 +127,13 @@ fun HabitDetailsScreen(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { onEdit(habit) }) {
-                Icon(Icons.Outlined.Edit, contentDescription = "Edytuj nawyk")
+            if (!habit.archived) {
+                IconButton(onClick = { showArchiveDialog = true }) {
+                    Icon(Icons.Outlined.Archive, contentDescription = "Zakończ nawyk")
+                }
+                IconButton(onClick = { onEdit(habit) }) {
+                    Icon(Icons.Outlined.Edit, contentDescription = "Edytuj nawyk")
+                }
             }
         }
 
@@ -131,11 +141,24 @@ fun HabitDetailsScreen(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (habit.archived) {
+                ArchivedBanner(
+                    archivedOn = habit.archivedOn,
+                    onRestore = { viewModel.setArchived(false) },
+                )
+            }
             if (habit.isNegative) {
                 Text(
                     text = "Nawyk do ograniczenia: zaznaczone dni to potknięcia.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+            if (habit.reminderMinutes != null && !habit.archived) {
+                Text(
+                    text = "Przypomnienie: ${formatMinutes(habit.reminderMinutes)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (uiState.isBuiltIn) {
@@ -154,7 +177,7 @@ fun HabitDetailsScreen(
                 )
             }
 
-            if (habit.isMeasurable) {
+            if (habit.isMeasurable && !habit.archived) {
                 MeasurableDetailsCard(
                     habit = habit,
                     todayValue = uiState.entriesByDate[viewModel.today] ?: 0,
@@ -187,6 +210,7 @@ fun HabitDetailsScreen(
                 today = viewModel.today,
                 onDayClick = { date ->
                     when {
+                        habit.archived -> Unit
                         habit.kind == HabitKind.WAKE_UP -> editingDate = date
                         habit.kind == HabitKind.SCREEN_TIME -> Unit
                         uiState.isBuiltIn -> Unit
@@ -231,6 +255,58 @@ fun HabitDetailsScreen(
                 },
                 onDismiss = { editingDate = null },
             )
+        }
+    }
+
+    if (showArchiveDialog) {
+        AlertDialog(
+            onDismissRequest = { showArchiveDialog = false },
+            title = { Text("Zakończyć nawyk?") },
+            text = {
+                Text(
+                    "Nawyk zniknie z aktywnej listy, ale cała jego historia i statystyki zostaną zachowane. " +
+                        "W każdej chwili możesz go przywrócić."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showArchiveDialog = false
+                    viewModel.setArchived(true)
+                }) {
+                    Text("Zakończ")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showArchiveDialog = false }) { Text("Anuluj") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ArchivedBanner(
+    archivedOn: LocalDate?,
+    onRestore: () -> Unit,
+) {
+    val label = archivedOn?.let { date ->
+        "Nawyk zakończony ${date.dayOfMonth}.${"%02d".format(date.monthValue)}.${date.year}"
+    } ?: "Nawyk zakończony"
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onRestore) { Text("Przywróć") }
         }
     }
 }

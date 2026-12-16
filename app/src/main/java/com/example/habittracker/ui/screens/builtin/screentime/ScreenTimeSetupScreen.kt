@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.habittracker.ui.AppViewModelProvider
+import com.example.habittracker.ui.components.ReminderSection
 
 @Composable
 fun ScreenTimeSetupScreen(
@@ -118,6 +119,14 @@ fun ScreenTimeSetupScreen(
                 LimitStepper(
                     limitMinutes = uiState.settings.limitMinutes,
                     onChange = viewModel::onLimitChange,
+                )
+            }
+
+            item {
+                ReminderSection(
+                    reminderMinutes = uiState.reminderMinutes,
+                    onReminderChange = viewModel::onReminderChange,
+                    defaultMinutes = 20 * 60,
                 )
             }
 

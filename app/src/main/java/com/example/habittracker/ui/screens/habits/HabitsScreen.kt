@@ -22,6 +22,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.habittracker.ui.AppViewModelProvider
+import com.example.habittracker.ui.components.MeasurableEntryDialog
 import com.example.habittracker.ui.screens.builtin.BuiltInHabitRow
 import com.example.habittracker.ui.screens.habits.components.DailySummaryCard
 import com.example.habittracker.ui.screens.habits.components.DayCellWidth
@@ -53,6 +57,13 @@ fun HabitsScreen(
     viewModel: HabitsViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    var editingHabitId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editingDateEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    val editingRow = editingHabitId?.let { id ->
+        (uiState.scheduled + uiState.avoid + uiState.sporadic).firstOrNull { it.habit.id == id }
+    }
+    val editingDate = editingDateEpoch?.let(LocalDate::ofEpochDay)
 
     Box(modifier = modifier.fillMaxSize()) {
         when {
@@ -65,6 +76,10 @@ fun HabitsScreen(
             else -> HabitsList(
                 uiState = uiState,
                 onToggle = viewModel::toggle,
+                onEditMeasurable = { id, date ->
+                    editingHabitId = id
+                    editingDateEpoch = date.toEpochDay()
+                },
                 onSetBuiltInValue = viewModel::setBuiltInValue,
                 onOpenUsageAccess = viewModel::openUsageAccessSettings,
                 onAddSporadic = onAddSporadic,
@@ -85,12 +100,34 @@ fun HabitsScreen(
             Icon(Icons.Rounded.Add, contentDescription = "Dodaj nawyk")
         }
     }
+
+    if (editingRow != null && editingDate != null) {
+        val today = uiState.days.last()
+        val currentVal = editingRow.days.firstOrNull { it.date == editingDate }?.value ?: 0
+        MeasurableEntryDialog(
+            habit = editingRow.habit,
+            date = editingDate,
+            isToday = editingDate == today,
+            currentValue = currentVal,
+            stopwatch = editingRow.stopwatch,
+            onSetValue = { value -> viewModel.setMeasurableValue(editingRow.habit.id, editingDate, value) },
+            onStartStopwatch = { viewModel.startStopwatch(editingRow.habit.id) },
+            onPauseStopwatch = { viewModel.pauseStopwatch(editingRow.habit.id) },
+            onResetStopwatch = { viewModel.resetStopwatch(editingRow.habit.id) },
+            onCommitStopwatch = { viewModel.commitStopwatch(editingRow.habit.id) },
+            onDismiss = {
+                editingHabitId = null
+                editingDateEpoch = null
+            },
+        )
+    }
 }
 
 @Composable
 private fun HabitsList(
     uiState: HabitsUiState,
     onToggle: (Long, LocalDate) -> Unit,
+    onEditMeasurable: (Long, LocalDate) -> Unit,
     onSetBuiltInValue: (Long, Int?) -> Unit,
     onOpenUsageAccess: () -> Unit,
     onAddSporadic: () -> Unit,
@@ -98,11 +135,12 @@ private fun HabitsList(
     onOpenHabit: (Long) -> Unit,
     onOpenFocus: (habitId: Long, autoStart: Boolean) -> Unit,
 ) {
+    val today = uiState.days.last()
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Header(today = uiState.days.last()) }
+        item { Header(today = today) }
 
         if (uiState.dueToday > 0 || uiState.avoid.isNotEmpty()) {
             item {
@@ -120,7 +158,9 @@ private fun HabitsList(
             items(uiState.scheduled, key = { it.habit.id }) { row ->
                 HabitRow(
                     row = row,
+                    today = today,
                     onToggle = { date -> onToggle(row.habit.id, date) },
+                    onEditMeasurable = { date -> onEditMeasurable(row.habit.id, date) },
                     onClick = { onOpenHabit(row.habit.id) },
                 )
             }
@@ -140,7 +180,7 @@ private fun HabitsList(
             items(uiState.builtIn, key = { it.habit.id }) { row ->
                 BuiltInHabitRow(
                     row = row,
-                    today = uiState.days.last(),
+                    today = today,
                     hasUsageAccess = uiState.hasUsageAccess,
                     onOpenUsageAccess = onOpenUsageAccess,
                     onSetValue = { value -> onSetBuiltInValue(row.habit.id, value) },
@@ -156,7 +196,9 @@ private fun HabitsList(
             items(uiState.avoid, key = { it.habit.id }) { row ->
                 HabitRow(
                     row = row,
+                    today = today,
                     onToggle = { date -> onToggle(row.habit.id, date) },
+                    onEditMeasurable = { date -> onEditMeasurable(row.habit.id, date) },
                     onClick = { onOpenHabit(row.habit.id) },
                 )
             }
@@ -168,7 +210,9 @@ private fun HabitsList(
             items(uiState.sporadic, key = { it.habit.id }) { row ->
                 HabitRow(
                     row = row,
+                    today = today,
                     onToggle = { date -> onToggle(row.habit.id, date) },
+                    onEditMeasurable = { date -> onEditMeasurable(row.habit.id, date) },
                     onClick = { onOpenHabit(row.habit.id) },
                 )
             }

@@ -46,7 +46,9 @@ fun habitProgress(
 
     val builtIn = BuiltInHabits.find(habit.kind)
     if (builtIn == null) {
-        val dates = entries.mapTo(mutableSetOf()) { it.date }
+        val dates = entries
+            .filter { habit.isMarked(it.value) }
+            .mapTo(mutableSetOf()) { it.date }
         return HabitProgress(dates, today in dates)
     }
 

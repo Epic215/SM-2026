@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -45,10 +46,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.habittracker.data.model.FrequencyType
 import com.example.habittracker.data.model.HabitType
+import com.example.habittracker.domain.PRESET_QUANTITY_UNITS
+import com.example.habittracker.domain.UNIT_HOURS
+import com.example.habittracker.domain.UNIT_MINUTES
+import com.example.habittracker.domain.timeUnitLabel
 import com.example.habittracker.ui.AppViewModelProvider
 import com.example.habittracker.ui.components.HabitColors
 import com.example.habittracker.ui.screens.habits.components.shortLabel
@@ -124,6 +130,22 @@ fun HabitEditScreen(
                 )
             }
 
+            Section("Sposób mierzenia") {
+                MeasureModePicker(
+                    selected = uiState.measureMode,
+                    enabled = !uiState.isEditing,
+                    onSelect = viewModel::onMeasureModeChange,
+                )
+                if (uiState.measureMode != MeasureMode.YES_NO) {
+                    MeasurableFields(
+                        state = uiState,
+                        onGoalChange = viewModel::onGoalTextChange,
+                        onUnitChange = viewModel::onUnitChange,
+                        onTimeUnitChange = viewModel::onTimeUnitChange,
+                    )
+                }
+            }
+
             Section("Kolor") {
                 ColorPicker(selected = uiState.color, onSelect = viewModel::onColorChange)
             }
@@ -131,7 +153,11 @@ fun HabitEditScreen(
             if (uiState.type == HabitType.NEGATIVE) {
                 Section("Jak to działa") {
                     Text(
-                        text = "Zaznaczasz dni, w których to wystąpiło. Każdy dzień bez wpisu liczy się jako sukces.",
+                        text = if (uiState.measureMode == MeasureMode.YES_NO) {
+                            "Zaznaczasz dni, w których to wystąpiło. Każdy dzień bez wpisu liczy się jako sukces."
+                        } else {
+                            "Wpisujesz dzienny wynik. Dzień bez przekroczenia limitu liczy się jako sukces."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -328,4 +354,119 @@ private fun FrequencyType.label(): String = when (this) {
     FrequencyType.TIMES_PER_WEEK -> "X razy w tygodniu"
     FrequencyType.SPECIFIC_DAYS -> "Wybrane dni"
     FrequencyType.NONE -> "Bez planu (sporadyczny)"
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MeasureModePicker(
+    selected: MeasureMode,
+    enabled: Boolean,
+    onSelect: (MeasureMode) -> Unit,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        MeasureMode.entries.forEach { mode ->
+            FilterChip(
+                selected = mode == selected,
+                onClick = { onSelect(mode) },
+                enabled = enabled,
+                label = {
+                    Text(
+                        when (mode) {
+                            MeasureMode.YES_NO -> "Tak / Nie"
+                            MeasureMode.QUANTITY -> "Ilość"
+                            MeasureMode.TIME -> "Czas (stoper)"
+                        }
+                    )
+                },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MeasurableFields(
+    state: HabitEditUiState,
+    onGoalChange: (String) -> Unit,
+    onUnitChange: (String) -> Unit,
+    onTimeUnitChange: (String) -> Unit,
+) {
+    val goalLabel = if (state.type == HabitType.NEGATIVE) {
+        "Limit dzienny (co najwyżej)"
+    } else {
+        "Cel dzienny (co najmniej)"
+    }
+
+    if (state.measureMode == MeasureMode.TIME) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = state.timeUnit == UNIT_MINUTES,
+                onClick = { onTimeUnitChange(UNIT_MINUTES) },
+                label = { Text("Minuty (min)") },
+            )
+            FilterChip(
+                selected = state.timeUnit == UNIT_HOURS,
+                onClick = { onTimeUnitChange(UNIT_HOURS) },
+                label = { Text("Godziny (godz)") },
+            )
+        }
+        OutlinedTextField(
+            value = state.goalText,
+            onValueChange = onGoalChange,
+            label = { Text(goalLabel) },
+            suffix = { Text(timeUnitLabel(state.timeUnit)) },
+            isError = state.goalText.isNotEmpty() && !state.isGoalValid,
+            supportingText = if (state.goalText.isNotEmpty() && !state.isGoalValid) {
+                { Text("Podaj liczbę od 1 do ${state.maxGoal}.") }
+            } else {
+                { Text("Możesz mierzyć czas stoperem co do sekundy albo wpisać go ręcznie.") }
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            shape = FieldShape,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    } else {
+        OutlinedTextField(
+            value = state.goalText,
+            onValueChange = onGoalChange,
+            label = { Text(goalLabel) },
+            placeholder = { Text(if (state.type == HabitType.NEGATIVE) "np. 2" else "np. 2000") },
+            suffix = if (state.unit.isNotBlank()) ({ Text(state.unit) }) else null,
+            isError = state.goalText.isNotEmpty() && !state.isGoalValid,
+            supportingText = if (state.goalText.isNotEmpty() && !state.isGoalValid) {
+                { Text("Podaj liczbę od 1 do ${state.maxGoal}.") }
+            } else {
+                null
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            shape = FieldShape,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = state.unit,
+            onValueChange = onUnitChange,
+            label = { Text("Jednostka (opcjonalnie)") },
+            placeholder = { Text("np. ml, szklanek, stron, kaw") },
+            singleLine = true,
+            shape = FieldShape,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            PRESET_QUANTITY_UNITS.forEach { preset ->
+                FilterChip(
+                    selected = state.unit == preset,
+                    onClick = { onUnitChange(preset) },
+                    label = { Text(preset) },
+                )
+            }
+        }
+    }
 }

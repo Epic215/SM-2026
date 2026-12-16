@@ -5,6 +5,7 @@ import com.example.habittracker.data.model.FocusSession
 import com.example.habittracker.data.model.Habit
 import com.example.habittracker.data.model.HabitEntry
 import com.example.habittracker.data.model.HabitSetting
+import com.example.habittracker.domain.StopwatchState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -112,4 +113,46 @@ class HabitRepository(private val dao: HabitDao) {
 
     suspend fun finishFocusSession(session: FocusSession, endedAt: Long, completed: Boolean) =
         dao.updateFocusSession(session.copy(endedAt = endedAt, completed = completed))
+
+    suspend fun saveStopwatch(habitId: Long, state: StopwatchState) {
+        dao.upsertSettings(
+            listOf(
+                HabitSetting(habitId, StopwatchState.KEY_STARTED_AT, state.startedAt?.toString().orEmpty()),
+                HabitSetting(
+                    habitId,
+                    StopwatchState.KEY_ACCUMULATED_MS,
+                    state.accumulatedMs.takeIf { it > 0L }?.toString().orEmpty(),
+                ),
+            )
+        )
+    }
+
+    suspend fun startStopwatch(habitId: Long, now: Long = System.currentTimeMillis()) {
+        val current = StopwatchState.from(getSettings(habitId))
+        if (current.isRunning) return
+        saveStopwatch(habitId, current.copy(startedAt = now))
+    }
+
+    suspend fun pauseStopwatch(habitId: Long, now: Long = System.currentTimeMillis()) {
+        val current = StopwatchState.from(getSettings(habitId))
+        if (!current.isRunning) return
+        saveStopwatch(habitId, StopwatchState(startedAt = null, accumulatedMs = current.elapsedMillis(now)))
+    }
+
+    suspend fun resetStopwatch(habitId: Long) = saveStopwatch(habitId, StopwatchState.IDLE)
+
+    /** Adds the measured seconds (exact to the second) to [date]'s entry and resets the stopwatch. */
+    suspend fun commitStopwatch(
+        habitId: Long,
+        date: LocalDate,
+        now: Long = System.currentTimeMillis(),
+    ) {
+        val current = StopwatchState.from(getSettings(habitId))
+        val addedSeconds = current.elapsedSeconds(now)
+        if (addedSeconds > 0) {
+            val existing = dao.getEntry(habitId, date)?.value ?: 0
+            setEntryValue(habitId, date, existing + addedSeconds)
+        }
+        saveStopwatch(habitId, StopwatchState.IDLE)
+    }
 }

@@ -8,6 +8,7 @@ import com.example.habittracker.data.model.FrequencyType
 import com.example.habittracker.data.model.Habit
 import com.example.habittracker.data.model.HabitKind
 import com.example.habittracker.data.usage.UsageStatsReader
+import com.example.habittracker.domain.StopwatchState
 import com.example.habittracker.domain.builtin.BuiltInHabits
 import com.example.habittracker.domain.builtin.DayOutcome
 import com.example.habittracker.domain.builtin.FocusHabit
@@ -16,7 +17,9 @@ import com.example.habittracker.domain.builtin.ScreenTimeSettings
 import com.example.habittracker.domain.habitProgress
 import com.example.habittracker.domain.isActiveOn
 import com.example.habittracker.domain.isDueOn
+import com.example.habittracker.domain.isMarked
 import com.example.habittracker.domain.isNegative
+import com.example.habittracker.domain.isTimeBased
 import com.example.habittracker.domain.startOfWeek
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,6 +37,7 @@ data class DayCell(
     val date: LocalDate,
     val done: Boolean,
     val scheduled: Boolean,
+    val value: Int = 0,
 )
 
 data class HabitRowState(
@@ -44,8 +48,10 @@ data class HabitRowState(
     val isDueToday: Boolean,
     /** NEGATIVE habits only. */
     val daysSinceLastSlip: Int? = null,
+    /** Time-based measurable habits only. */
+    val stopwatch: StopwatchState = StopwatchState.IDLE,
 ) {
-    val isDoneToday: Boolean get() = todayValue > 0
+    val isDoneToday: Boolean get() = habit.isMarked(todayValue)
 }
 
 data class BuiltInRowState(
@@ -127,12 +133,13 @@ class HabitsViewModel(
     val uiState: StateFlow<HabitsUiState> = combine(
         repository.observeActiveHabits(),
         repository.observeAllEntries(),
-        repository.observeLastEntryDates(),
         repository.observeAllSettings(),
         now,
-    ) { habits, allEntries, lastEntryDates, settings, now ->
+    ) { habits, allEntries, settings, now ->
         val weekEntries = allEntries.filter { !it.date.isBefore(from) && !it.date.isAfter(today) }
-        val doneDatesByHabit = weekEntries.groupBy({ it.habitId }, { it.date })
+        val weekValuesByHabit = weekEntries
+            .groupBy { it.habitId }
+            .mapValues { (_, list) -> list.associate { it.date to it.value } }
         val valueToday = allEntries.filter { it.date == today }.associate { it.habitId to it.value }
         val entriesByHabit = allEntries.groupBy { it.habitId }
 
@@ -158,17 +165,26 @@ class HabitsViewModel(
         val builtInIds = builtInRows.mapTo(mutableSetOf()) { it.habit.id }
 
         val rows = habits.filter { it.id !in builtInIds }.map { habit ->
-            val doneDates = doneDatesByHabit[habit.id].orEmpty().toSet()
+            val valuesByDate = weekValuesByHabit[habit.id].orEmpty()
+            val doneDates = valuesByDate.filterValues { habit.isMarked(it) }.keys
             HabitRowState(
                 habit = habit,
-                days = days.map { DayCell(it, it in doneDates, habit.isActiveOn(it)) },
+                days = days.map { DayCell(it, it in doneDates, habit.isActiveOn(it), valuesByDate[it] ?: 0) },
                 todayValue = valueToday[habit.id] ?: 0,
                 doneThisWeek = doneDates.count { it.startOfWeek() == weekStart },
                 isDueToday = !habit.isNegative && habit.isDueOn(today, doneDates),
                 daysSinceLastSlip = if (habit.isNegative) {
-                    ChronoUnit.DAYS.between(lastEntryDates[habit.id] ?: habit.startDate, today).toInt()
+                    val lastSlip = entriesByHabit[habit.id].orEmpty()
+                        .filter { habit.isMarked(it.value) }
+                        .maxOfOrNull { it.date }
+                    ChronoUnit.DAYS.between(lastSlip ?: habit.startDate, today).toInt()
                 } else {
                     null
+                },
+                stopwatch = if (habit.isTimeBased) {
+                    StopwatchState.from(settings[habit.id].orEmpty())
+                } else {
+                    StopwatchState.IDLE
                 },
             )
         }
@@ -193,6 +209,26 @@ class HabitsViewModel(
 
     fun toggle(habitId: Long, date: LocalDate) {
         viewModelScope.launch { repository.toggleEntry(habitId, date) }
+    }
+
+    fun setMeasurableValue(habitId: Long, date: LocalDate, value: Int) {
+        viewModelScope.launch { repository.setEntryValue(habitId, date, value) }
+    }
+
+    fun startStopwatch(habitId: Long) {
+        viewModelScope.launch { repository.startStopwatch(habitId) }
+    }
+
+    fun pauseStopwatch(habitId: Long) {
+        viewModelScope.launch { repository.pauseStopwatch(habitId) }
+    }
+
+    fun resetStopwatch(habitId: Long) {
+        viewModelScope.launch { repository.resetStopwatch(habitId) }
+    }
+
+    fun commitStopwatch(habitId: Long) {
+        viewModelScope.launch { repository.commitStopwatch(habitId, today) }
     }
 
     fun setBuiltInValue(habitId: Long, value: Int?) {

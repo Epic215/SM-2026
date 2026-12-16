@@ -109,6 +109,26 @@ class CalendarViewModel(private val repository: HabitRepository) : ViewModel() {
         }
     }
 
+    fun setMeasurableValue(habitId: Long, date: LocalDate, value: Int) {
+        viewModelScope.launch { repository.setEntryValue(habitId, date, value) }
+    }
+
+    fun startStopwatch(habitId: Long) {
+        viewModelScope.launch { repository.startStopwatch(habitId) }
+    }
+
+    fun pauseStopwatch(habitId: Long) {
+        viewModelScope.launch { repository.pauseStopwatch(habitId) }
+    }
+
+    fun resetStopwatch(habitId: Long) {
+        viewModelScope.launch { repository.resetStopwatch(habitId) }
+    }
+
+    fun commitStopwatch(habitId: Long) {
+        viewModelScope.launch { repository.commitStopwatch(habitId, today) }
+    }
+
     private data class CalendarHistory(
         val habits: List<Habit>,
         val doneByHabit: Map<Long, Set<LocalDate>>,

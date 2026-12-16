@@ -129,6 +129,27 @@ class HabitDetailsViewModel(
         }
     }
 
+    fun setMeasurableValue(date: LocalDate, value: Int) {
+        if (date.isAfter(today)) return
+        viewModelScope.launch { repository.setEntryValue(habitId, date, value) }
+    }
+
+    fun startStopwatch() {
+        viewModelScope.launch { repository.startStopwatch(habitId) }
+    }
+
+    fun pauseStopwatch() {
+        viewModelScope.launch { repository.pauseStopwatch(habitId) }
+    }
+
+    fun resetStopwatch() {
+        viewModelScope.launch { repository.resetStopwatch(habitId) }
+    }
+
+    fun commitStopwatch() {
+        viewModelScope.launch { repository.commitStopwatch(habitId, today) }
+    }
+
     companion object {
         const val HABIT_ID_ARG = "habitId"
     }
